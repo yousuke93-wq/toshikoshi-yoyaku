@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="一休そばの年越しそばWEB予約。受取店舗と日時を選んでご予約、お支払いは受取時に現金で。">
 <link rel="preconnect" href="https://gcookmkegfdbmevbkteo.supabase.co" crossorigin>
-<title>WEB版 年越しそば ご予約｜一休そば</title>
+<title>WEB版年越し予約SOBANOWA｜一休そば</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@600;800&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
@@ -262,7 +262,8 @@ tr.muted td { color: var(--muted); }
 <script>
 // ===== 共通ロジック（Code.gs と Index.html に同じ内容が入っています） =====
 var SETTING_DEFS = [
-  ['title', 'サイト名', 'WEB版　年越しそば ご予約'],
+  ['brand', 'サイト名の上の小さな見出し', 'ご紹介専用'],
+  ['title', 'サイト名', 'WEB版年越し予約SOBANOWA'],
   ['lead', 'ごあいさつ文', '一年の締めは、一休そばの味をご自宅で。ご予約いただいた年越しそばを、店頭でお受け取りいただけます。'],
   ['notice', '注意事項（1行に1項目）', 'お支払いは受取時に現金でお願いいたします。\nご予約の変更・キャンセルは受取店舗へお電話ください。\n受取時間をすぎてもお越しにならない場合、お電話することがあります。'],
   ['openAt', '受付開始日時（空欄なら今すぐ受付）', ''],
@@ -448,7 +449,10 @@ var WD = ['日', '月', '火', '水', '木', '金', '土'];
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 function yen(n) { return '¥' + Number(n || 0).toLocaleString('ja-JP'); }
 function titleHtml(t) {
-  return String(t || '').split(/[\s　]+/).filter(Boolean).map(function (w) { return '<span class="tw">' + esc(w) + '</span>'; }).join(' ');
+  // スペースの位置と、日本語から英字に変わる位置でだけ改行させる（例：年越し予約｜SOBANOWA）
+  return String(t || '').split(/[\s　]+/).filter(Boolean).map(function (w) {
+    return w.split(/(?<=[^\x00-\x7F])(?=[A-Za-z])/).map(function (p) { return '<span class="tw">' + esc(p) + '</span>'; }).join('');
+  }).join(' ');
 }
 function fmtShort(d) {
   if (!d) return '';
@@ -569,6 +573,7 @@ function startCustomer() {
   app.innerHTML = '<div class="center">読み込み中です…</div>';
   API.getPublic().then(function (d) {
     C.data = d;
+    try { if (d.settings.title) document.title = d.settings.title + '｜一休そば'; } catch (e) {}
     if (d.stores.length === 1) C.storeId = d.stores[0].id;
     renderC();
   }).catch(function (e) { app.innerHTML = '<div class="wrap"><div class="alert">読み込みに失敗しました。時間をおいて再読み込みしてください。（' + esc(e.message) + '）</div></div>'; });
@@ -620,7 +625,8 @@ function winOf() { return winFor(C.storeId, C.date).filter(function (w) { return
 
 function headerHtml() {
   var s = C.data.settings;
-  return '<header class="mast"><div class="brand">TOSIKOSI予約</div><h1>' + titleHtml(s.title) + '</h1>' +
+  if (s.title) document.title = s.title + '｜一休そば';
+  return '<header class="mast">' + (s.brand ? '<div class="brand">' + esc(s.brand) + '</div>' : '') + '<h1>' + titleHtml(s.title) + '</h1>' +
     (s.lead ? '<p class="lead">' + esc(s.lead) + '</p>' : '') +
     '<span class="pay">お支払いは受取時に現金で</span></header>';
 }
@@ -1070,7 +1076,7 @@ function aSettings() {
     var k = d[0], v = s[k] == null ? '' : s[k];
     if (k === 'notice' || k === 'lead' || k === 'privacy') h += '<label class="f full">' + esc(d[1]) + '<textarea id="se-' + k + '" data-t="settings" data-k="' + k + '">' + esc(v) + '</textarea></label>';
     else if (k === 'openAt' || k === 'closeAt' || k === 'earlyUntil') h += '<label class="f">' + esc(d[1]) + '<input type="datetime-local" id="se-' + k + '" data-t="settings" data-k="' + k + '" value="' + esc(normStamp(v).replace(' ', 'T')) + '"></label>';
-    else if (k === 'title' || k === 'notifyEmail' || k === 'zipPrefixes' || k === 'zipNgMessage') h += '<label class="f full">' + esc(d[1]) + '<input type="text" id="se-' + k + '" data-t="settings" data-k="' + k + '" value="' + esc(v) + '"></label>';
+    else if (k === 'title' || k === 'brand' || k === 'notifyEmail' || k === 'zipPrefixes' || k === 'zipNgMessage') h += '<label class="f full">' + esc(d[1]) + '<input type="text" id="se-' + k + '" data-t="settings" data-k="' + k + '" value="' + esc(v) + '"></label>';
     else h += '<label class="f">' + esc(d[1]) + '<input type="number" min="0" id="se-' + k + '" data-t="settings" data-k="' + k + '" value="' + esc(v) + '"></label>';
   });
   h += '</div></div><p class="hint">受取時間の区切りを0にすると、お客様は時間を選ばず、受取日時で設定した「受付開始〜受付終了」が受取時間として表示されます。30などにすると、その分数ごとの時間を選んでもらう形になり、「上限件数」もその区切りごとの件数になります。受付中に変えるとすでに入った予約の時間とずれるため、受付開始前に決めておいてください。</p>';
