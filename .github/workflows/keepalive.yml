@@ -1,0 +1,12 @@
+# TOSIKOSI予約：Supabaseが止まらないよう、毎日1回だけ予約データベースを読みに行く
+name: keepalive
+on:
+  schedule:
+    - cron: "17 21 * * *"   # 毎日 日本時間 6:17
+  workflow_dispatch: {}
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Supabase
+        run: curl -fsS --max-time 60 https://gcookmkegfdbmevbkteo.supabase.co/functions/v1/toshikoshi
