@@ -120,6 +120,7 @@ textarea { min-height: 84px; resize: vertical; }
 
 .alert { border: 1px solid var(--shu); color: var(--shu); background: var(--surface); border-radius: 10px; padding: 10px 14px; font-weight: 500; margin-top: 16px; }
 .okmsg { border: 1px solid var(--ok); color: var(--ok); background: var(--surface); border-radius: 10px; padding: 10px 14px; font-weight: 500; }
+.zipmsg { grid-column: 1 / -1; margin: -6px 0 0; padding: 10px 14px; border: 1px solid var(--shu); border-radius: 8px; color: var(--shu); background: var(--surface); font-size: 14px; font-weight: 500; }
 .hours { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
 .hours b { font-size: 22px; font-variant-numeric: tabular-nums; }
 .hours span { font-size: 14px; color: var(--muted); }
@@ -270,8 +271,10 @@ var SETTING_DEFS = [
   ['leadMin', '受取の何分前まで予約できるか（分）', '120'],
   ['maxQty', '1回の予約の最大点数', '20'],
   ['earlyUntil', '早期ご予約価格の期限（この日時まで早期価格。空欄なら早期価格なし）', '2026-12-25 23:59'],
+  ['zipPrefixes', '予約を受ける郵便番号（先頭の数字をカンマ区切りで。空欄なら制限なし）', '053-,059-12,059-13'],
+  ['zipNgMessage', '対象外の郵便番号のときにお客様へ出す文', '申し訳ございません。WEB予約は苫小牧市内にお住まいの方に限らせていただいております。'],
   ['notifyEmail', '予約が入ったときのお知らせメールの宛先（空欄なら送らない）', ''],
-  ['privacy', '個人情報の取り扱い（入力欄の下に表示）', 'ご入力いただいたお名前・お電話番号は、ご予約の受付、ご連絡、商品のお渡しのためにのみ使用します。']
+  ['privacy', '個人情報の取り扱い（入力欄の下に表示）', 'ご入力いただいたお名前・お電話番号・郵便番号は、ご予約の受付、ご連絡、商品のお渡しのためにのみ使用します。']
 ];
 
 function pad2(n) { return ('0' + n).slice(-2); }
@@ -366,18 +369,28 @@ function buildAvailability(cfg, orders, now) {
 function toKatakana(s) {
   return String(s || '').replace(/[\u3041-\u3096]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) + 0x60); });
 }
-// お客様情報のチェック（お名前・フリガナ・電話番号は必須。ご紹介者・ご要望は任意）。エラーがなければ整えた値を返す
-function checkCustomer(p) {
+// 郵便番号が予約を受ける地域か（設定の先頭番号のどれかで始まるか）
+function zipAllowed(cfg, zip) {
+  var z = toHalf(zip).replace(/[^\d]/g, '');
+  var list = String(cfg.settings.zipPrefixes || '').split(/[,、\s]+/).map(function (x) { return toHalf(x).replace(/[^\d]/g, ''); }).filter(Boolean);
+  if (!list.length) return true;
+  return list.some(function (p) { return z.indexOf(p) === 0; });
+}
+// お客様情報のチェック（お名前・フリガナ・電話番号・郵便番号は必須。ご紹介者・ご要望は任意）。エラーがなければ整えた値を返す
+function checkCustomer(p, cfg) {
   var name = String(p.name || '').trim();
   var kana = toKatakana(String(p.kana || '').trim()).replace(/\s+/g, ' ');
   var tel = toHalf(p.tel).replace(/[^\d]/g, '');
+  var zip = toHalf(p.zip).replace(/[^\d]/g, '');
   var note = String(p.note || '').trim();
   var referrer = String(p.referrer || '').trim();
   if (!name) return { error: 'お名前を入れてください。', field: 'name' };
   if (!kana) return { error: 'フリガナを入れてください。', field: 'kana' };
   if (!/^[\u30A0-\u30FF\s　ー]+$/.test(kana)) return { error: 'フリガナはカタカナで入れてください。', field: 'kana' };
   if (tel.length < 10 || tel.length > 11) return { error: '電話番号を10〜11桁で入れてください。', field: 'tel' };
-  return { value: { name: name.slice(0, 50), kana: kana.slice(0, 50), tel: tel, zip: '', address: '',
+  if (zip.length !== 7) return { error: '郵便番号を7桁で入れてください。', field: 'zip' };
+  if (cfg && !zipAllowed(cfg, zip)) return { error: cfg.settings.zipNgMessage || 'この郵便番号の地域はご予約をお受けしておりません。', field: 'zip' };
+  return { value: { name: name.slice(0, 50), kana: kana.slice(0, 50), tel: tel, zip: zip.slice(0, 3) + '-' + zip.slice(3), address: '',
     note: note.slice(0, 300), referrer: referrer.slice(0, 50) } };
 }
 function isEarly(cfg, now) {
@@ -415,7 +428,7 @@ function checkOrder(cfg, orders, now, p) {
   if (!qty) return { error: '商品の数量を選んでください。' };
   var max = Number(cfg.settings.maxQty) || 0;
   if (max && qty > max) return { error: '1回のご予約は' + max + '点までです。' };
-  var cu = checkCustomer(p);
+  var cu = checkCustomer(p, cfg);
   if (cu.error) return { error: cu.error };
   var c = cu.value;
   return { order: {
@@ -563,6 +576,10 @@ function startCustomer() {
 function refreshData() {
   return API.getPublic().then(function (d) { C.data = d; validSel(); });
 }
+function zipMsg() {
+  var z = toHalf(C.zip).replace(/[^\d]/g, '');
+  return z.length === 7 && !zipAllowed(C.data, z) ? (C.data.settings.zipNgMessage || 'この郵便番号の地域はご予約をお受けしておりません。') : '';
+}
 function isWhole() { return (Number(C.data.settings.interval) || 0) <= 0; }
 function validSel() {
   var d = C.data;
@@ -705,6 +722,8 @@ function renderC() {
     fld('name', 'お名前', 'type="text" autocomplete="name" placeholder="一休 太郎"') +
     fld('kana', 'フリガナ', 'type="text" placeholder="イッキュウ タロウ"') +
     fld('tel', '電話番号', 'type="tel" autocomplete="tel" inputmode="tel" placeholder="09012345678"') +
+    fld('zip', '郵便番号', 'type="text" autocomplete="postal-code" inputmode="numeric" maxlength="8" placeholder="0530000"') +
+    '<p class="zipmsg" id="zipmsg" role="status"' + (zipMsg() ? '' : ' hidden') + '>' + esc(zipMsg()) + '</p>' +
     fld('referrer', 'ご紹介者のお名前', 'type="text" placeholder="ご紹介でお知りになった方はご記入ください"', true, true) +
     fld('note', 'ご要望', '', true, true) +
     '</div>' + (d.settings.privacy ? '<p class="hint">' + esc(d.settings.privacy) + '</p>' : '') + '</div></section>';
@@ -741,6 +760,7 @@ function renderConfirm() {
     '<dt>受取日時</dt><dd>' + fmtDate(C.date) + '　' + (w ? w.time + '〜' + w.end : '') + '</dd>' +
     '<dt>お名前</dt><dd>' + esc(C.name) + (C.kana ? '（' + esc(C.kana) + '）' : '') + '</dd>' +
     '<dt>電話番号</dt><dd>' + esc(C.tel) + '</dd>' +
+    '<dt>郵便番号</dt><dd>〒' + esc(C.zip) + '</dd>' +
     (C.referrer.trim() ? '<dt>ご紹介者</dt><dd>' + esc(C.referrer) + ' 様</dd>' : '') +
     (C.note.trim() ? '<dt>ご要望</dt><dd>' + esc(C.note) + '</dd>' : '') + '</dl>' +
     linesHtml(cartItems(), tt.total) +
@@ -791,7 +811,7 @@ function customerClick(b) {
     renderC(); window.scrollTo(0, y);
   }
   else if (act === 'confirm') {
-    var cu = checkCustomer(C);
+    var cu = checkCustomer(C, C.data);
     if (cu.error) {
       C.err = cu.error; C.errField = cu.field; renderC();
       var f = document.getElementById('f-' + cu.field);
@@ -799,13 +819,13 @@ function customerClick(b) {
       return;
     }
     C.err = ''; C.errField = '';
-    C.kana = cu.value.kana;
+    C.kana = cu.value.kana; C.zip = cu.value.zip;
     C.view = 'confirm'; renderC();
   }
   else if (act === 'back') { C.view = 'form'; C.err = ''; renderC(); }
   else if (act === 'submit') {
     C.busy = true; C.err = ''; renderC();
-    API.createOrder({ storeId: C.storeId, date: C.date, time: C.time, items: cartItems().map(function (i) { return { id: i.id, qty: i.qty }; }), name: C.name, kana: C.kana, tel: C.tel, note: C.note, referrer: C.referrer })
+    API.createOrder({ storeId: C.storeId, date: C.date, time: C.time, items: cartItems().map(function (i) { return { id: i.id, qty: i.qty }; }), name: C.name, kana: C.kana, tel: C.tel, zip: C.zip, note: C.note, referrer: C.referrer })
       .then(function (r) {
         C.busy = false;
         if (r.ok) { C.done = r.order; C.view = 'done'; C.qty = {}; C.note = ''; C.time = ''; refreshData().then(renderC); return; }
@@ -901,7 +921,7 @@ function aOrders() {
   list.forEach(function (o) {
     h += '<tr' + (o.status === 'キャンセル' ? ' class="muted"' : '') + '><td class="nowrap c-no"><b>' + esc(o.no) + '</b></td><td class="c-st">' + statusPill(o.status) + '</td>' +
       '<td class="nowrap" data-l="受取">' + esc(o.storeName) + '<br>' + fmtDate(o.date) + ' ' + esc(o.time) + '〜' + esc(o.end) + '</td>' +
-      '<td data-l="お客様">' + esc(o.name) + (o.kana ? '<br><small>' + esc(o.kana) + '</small>' : '') + '<br><small>' + esc(o.tel) + '</small>' + (o.address ? '<br><small>〒' + esc(o.zip) + ' ' + esc(o.address) + '</small>' : '') + (o.referrer ? '<br><small>紹介：' + esc(o.referrer) + '</small>' : '') + '</td>' +
+      '<td data-l="お客様">' + esc(o.name) + (o.kana ? '<br><small>' + esc(o.kana) + '</small>' : '') + '<br><small>' + esc(o.tel) + '</small>' + (o.zip ? '<br><small>〒' + esc(o.zip) + (o.address ? ' ' + esc(o.address) : '') + '</small>' : '') + (o.referrer ? '<br><small>紹介：' + esc(o.referrer) + '</small>' : '') + '</td>' +
       '<td data-l="ご注文">' + esc(summarize(o.items)) + (o.note ? '<br><small>備考：' + esc(o.note) + '</small>' : '') + '</td>' +
       '<td class="n" data-l="金額">' + yen(o.total) + '</td><td class="c-act"><div class="rowbtns">' +
       (o.status === '予約' ? '<button class="btn sm" data-act="status" data-id="' + esc(o.no) + '" data-v="受渡済">受渡済にする</button><button class="btn sm danger" data-act="status" data-id="' + esc(o.no) + '" data-v="キャンセル">キャンセル</button>'
@@ -922,10 +942,10 @@ function filteredOrders() {
   }).sort(function (a, b) { return (a.date + a.time + a.no) < (b.date + b.time + b.no) ? -1 : 1; });
 }
 function downloadCsv() {
-  var head = ['受付番号', '状態', '受取店舗', '受取日', '受取時間', 'お名前', 'フリガナ', '電話番号', 'ご注文内容', '点数', '合計金額', 'ご紹介者', 'ご要望', '受付日時'];
+  var head = ['受付番号', '状態', '受取店舗', '受取日', '受取時間', 'お名前', 'フリガナ', '電話番号', '郵便番号', 'ご注文内容', '点数', '合計金額', 'ご紹介者', 'ご要望', '受付日時'];
   var cell = function (v) { v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
   var rows = filteredOrders().map(function (o) {
-    return [o.no, o.status, o.storeName, o.date, o.time + '〜' + o.end, o.name, o.kana, o.tel,
+    return [o.no, o.status, o.storeName, o.date, o.time + '〜' + o.end, o.name, o.kana, o.tel, o.zip,
       summarize(o.items || []), o.qty, o.total, o.referrer || '', o.note, o.createdAt].map(cell).join(',');
   });
   var blob = new Blob(['\ufeff' + [head.join(',')].concat(rows).join('\r\n')], { type: 'text/csv' });
@@ -1050,7 +1070,7 @@ function aSettings() {
     var k = d[0], v = s[k] == null ? '' : s[k];
     if (k === 'notice' || k === 'lead' || k === 'privacy') h += '<label class="f full">' + esc(d[1]) + '<textarea id="se-' + k + '" data-t="settings" data-k="' + k + '">' + esc(v) + '</textarea></label>';
     else if (k === 'openAt' || k === 'closeAt' || k === 'earlyUntil') h += '<label class="f">' + esc(d[1]) + '<input type="datetime-local" id="se-' + k + '" data-t="settings" data-k="' + k + '" value="' + esc(normStamp(v).replace(' ', 'T')) + '"></label>';
-    else if (k === 'title' || k === 'notifyEmail') h += '<label class="f full">' + esc(d[1]) + '<input type="text" id="se-' + k + '" data-t="settings" data-k="' + k + '" value="' + esc(v) + '"></label>';
+    else if (k === 'title' || k === 'notifyEmail' || k === 'zipPrefixes' || k === 'zipNgMessage') h += '<label class="f full">' + esc(d[1]) + '<input type="text" id="se-' + k + '" data-t="settings" data-k="' + k + '" value="' + esc(v) + '"></label>';
     else h += '<label class="f">' + esc(d[1]) + '<input type="number" min="0" id="se-' + k + '" data-t="settings" data-k="' + k + '" value="' + esc(v) + '"></label>';
   });
   h += '</div></div><p class="hint">受取時間の区切りを0にすると、お客様は時間を選ばず、受取日時で設定した「受付開始〜受付終了」が受取時間として表示されます。30などにすると、その分数ごとの時間を選んでもらう形になり、「上限件数」もその区切りごとの件数になります。受付中に変えるとすでに入った予約の時間とずれるため、受付開始前に決めておいてください。</p>';
@@ -1164,6 +1184,12 @@ app.addEventListener('input', function (e) {
   var el = e.target;
   if (MODE === 'admin') { if (el.type !== 'checkbox' && el.tagName !== 'SELECT') adminInput(el); return; }
   if (el.hasAttribute('data-f')) C[el.getAttribute('data-f')] = el.value;
+  if (el.id === 'f-zip') {
+    // 郵便番号を7桁入れた時点で、対象外の地域ならすぐ知らせる
+    var zm = document.getElementById('zipmsg'), msg = zipMsg();
+    if (zm) { zm.textContent = msg; zm.hidden = !msg; }
+    if (msg) el.setAttribute('aria-invalid', 'true'); else el.removeAttribute('aria-invalid');
+  }
   if (el.hasAttribute('data-lf')) C.lk[el.getAttribute('data-lf')] = el.value;
 });
 app.addEventListener('change', function (e) {
