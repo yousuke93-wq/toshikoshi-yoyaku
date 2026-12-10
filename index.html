@@ -119,6 +119,9 @@ textarea { min-height: 84px; resize: vertical; }
 
 .alert { border: 1px solid var(--shu); color: var(--shu); background: var(--surface); border-radius: 10px; padding: 10px 14px; font-weight: 500; margin-top: 16px; }
 .okmsg { border: 1px solid var(--ok); color: var(--ok); background: var(--surface); border-radius: 10px; padding: 10px 14px; font-weight: 500; }
+.hours { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.hours b { font-size: 22px; font-variant-numeric: tabular-nums; }
+.hours span { font-size: 14px; color: var(--muted); }
 .notice { margin: 20px 0 0; padding: 14px 18px; background: var(--sunk); border-radius: 10px; font-size: 14px; }
 .notice ul { margin: 0; padding-left: 1.2em; display: grid; gap: 4px; }
 
@@ -262,7 +265,7 @@ var SETTING_DEFS = [
   ['notice', '注意事項（1行に1項目）', 'お支払いは受取時に現金でお願いいたします。\nご予約の変更・キャンセルは受取店舗へお電話ください。\n受取時間をすぎてもお越しにならない場合、お電話することがあります。'],
   ['openAt', '受付開始日時（空欄なら今すぐ受付）', ''],
   ['closeAt', '受付締切日時（空欄なら締切なし）', ''],
-  ['interval', '受取時間の区切り（分）', '30'],
+  ['interval', '受取時間の区切り（分）。0なら時間は選ばず、受取時間（開始〜終了）を表示するだけ', '0'],
   ['leadMin', '受取の何分前まで予約できるか（分）', '120'],
   ['maxQty', '1回の予約の最大点数', '20'],
   ['earlyUntil', '早期ご予約価格の期限（この日時まで早期価格。空欄なら早期価格なし）', '2026-12-25 23:59'],
@@ -306,7 +309,9 @@ function openStatus(cfg, now) {
   return 'open';
 }
 function buildAvailability(cfg, orders, now) {
-  var interval = Math.max(10, Number(cfg.settings.interval) || 30);
+  var interval = Number(cfg.settings.interval) || 0;
+  var whole = interval <= 0;  // 0：時間は選ばず、その日の受取時間（開始〜終了）をまとめて1枠にする
+  if (!whole) interval = Math.max(10, interval);
   var limit = stampAdd(now, Number(cfg.settings.leadMin) || 0);
   var used = {}, sold = {};
   orders.forEach(function (o) {
@@ -320,6 +325,17 @@ function buildAvailability(cfg, orders, now) {
   var seen = {}, windows = [];
   cfg.slots.forEach(function (sl) {
     if (!active[sl.storeId] || !sl.date || !sl.start || !sl.end) return;
+    if (whole) {
+      var wk = sl.storeId + '|' + sl.date + '|' + sl.start;
+      if (seen[wk] || toMin(sl.end) <= toMin(sl.start)) return;
+      seen[wk] = true;
+      var wcap = Number(sl.cap) || 0;
+      var wleft = wcap > 0 ? Math.max(0, wcap - (used[wk] || 0)) : null;
+      var wpast = (sl.date + ' ' + sl.end) < limit;
+      windows.push({ storeId: sl.storeId, date: sl.date, time: sl.start, end: sl.end,
+        left: wleft, past: wpast, ok: !wpast && (wleft === null || wleft > 0) });
+      return;
+    }
     for (var m = toMin(sl.start); m + interval <= toMin(sl.end); m += interval) {
       var time = fromMin(m), k = sl.storeId + '|' + sl.date + '|' + time;
       if (seen[k]) continue;
@@ -382,8 +398,8 @@ function checkOrder(cfg, orders, now, p) {
   var av = buildAvailability(cfg, orders, now);
   var w = av.windows.filter(function (x) { return x.storeId === p.storeId && x.date === p.date && x.time === p.time; })[0];
   if (!w) return { error: '受取日と時間を選んでください。' };
-  if (w.past) return { error: 'この受取時間の予約受付は締め切りました。別の時間をお選びください。' };
-  if (!w.ok) return { error: 'この受取時間は満枠になりました。別の時間をお選びください。' };
+  if (w.past) return { error: 'この受取日時の予約受付は締め切りました。別の日時をお選びください。' };
+  if (!w.ok) return { error: 'この受取日時は満枠になりました。別の日時をお選びください。' };
   var items = [], qty = 0, total = 0;
   var list = p.items || [];
   for (var i = 0; i < list.length; i++) {
@@ -549,12 +565,23 @@ function startCustomer() {
 function refreshData() {
   return API.getPublic().then(function (d) { C.data = d; validSel(); });
 }
+function isWhole() { return (Number(C.data.settings.interval) || 0) <= 0; }
 function validSel() {
   var d = C.data;
   if (!d.stores.some(function (s) { return s.id === C.storeId; })) { C.storeId = ''; }
   if (!datesFor(C.storeId).some(function (x) { return x.date === C.date; })) C.date = '';
+  if (isWhole()) {
+    // 時間は選ばない：その日の受取時間を自動でセット
+    var ow = winFor(C.storeId, C.date).filter(function (x) { return x.ok; })[0];
+    C.time = ow ? ow.time : '';
+    return;
+  }
   var w = winFor(C.storeId, C.date).filter(function (x) { return x.time === C.time; })[0];
   if (!w || !w.ok) C.time = '';
+}
+function dayHours(sid, date) {
+  var ws = winFor(sid, date);
+  return ws.length ? ws[0].time + '〜' + ws[ws.length - 1].end : '';
 }
 function datesFor(sid) {
   var map = {}, list = [];
@@ -625,7 +652,7 @@ function renderC() {
     h += '<div class="chips">';
     dates.forEach(function (x) {
       h += '<button class="chip" data-act="date" data-v="' + x.date + '" aria-pressed="' + (C.date === x.date) + '"' + (x.open ? '' : ' disabled') + '>' +
-        '<span>' + fmtDate(x.date) + '</span><small>' + (x.open ? '受付中' : '満枠') + '</small></button>';
+        '<span>' + fmtDate(x.date) + '</span><small>' + (!x.open ? '満枠' : isWhole() ? dayHours(C.storeId, x.date) : '受付中') + '</small></button>';
     });
     h += '</div>';
   }
@@ -635,7 +662,10 @@ function renderC() {
   var wins = C.date ? winFor(C.storeId, C.date) : [];
   h += '<section class="step' + (C.date ? '' : ' off') + '"><div class="num">三</div><h2>受取時間</h2><div class="body">';
   if (!C.date) h += '<p class="hint">受取日を選ぶと時間が表示されます。</p>';
-  else {
+  else if (isWhole()) {
+    var ww = winOf();
+    h += '<p class="hours">' + (ww ? '<b>' + esc(ww.time) + '〜' + esc(ww.end) + '</b><span>この時間内にお越しください</span>' : 'この日は受付できません') + '</p>';
+  } else {
     h += '<div class="chips">';
     wins.forEach(function (w) {
       var small = !w.ok ? '満枠' : (w.left !== null && w.left <= 3 ? '<span class="few">残り' + w.left + '</span>' : '〜' + w.end);
@@ -686,8 +716,9 @@ function renderC() {
   // 帳場バー
   var ready = C.storeId && C.date && C.time && tt.qty > 0;
   var w = winOf();
-  var where = C.storeId ? storeName(C.storeId) + (C.date ? '　' + fmtShort(C.date) : '') + (w ? ' ' + w.time + '〜' + w.end : '') : '店舗と日時を選んでください';
-  h += '<div class="bar"><div class="bar-in"><div class="sum"><span class="where">' + esc(where) + '</span>' +
+  var nw = function (t) { return '<span style="white-space:nowrap">' + esc(t) + '</span>'; };
+  var where = C.storeId ? esc(storeName(C.storeId)) + (C.date ? '　' + nw(fmtShort(C.date)) : '') + (w ? ' ' + nw(w.time + '〜' + w.end) : '') : '店舗と日時を選んでください';
+  h += '<div class="bar"><div class="bar-in"><div class="sum"><span class="where">' + where + '</span>' +
     '<span class="tot">' + yen(tt.total) + '<small>' + tt.qty + '点・当日現金</small></span></div>' +
     '<button class="btn" data-act="confirm"' + (ready ? '' : ' disabled') + '>内容を確認する</button></div></div>';
   app.innerHTML = h;
@@ -934,7 +965,8 @@ function aTally() {
       '<td class="n"><b>' + yen(sum.total) + '</b></td></tr>';
   }
   h += '</tbody></table></div>';
-  // 時間帯別（店舗×日）
+  // 時間帯別（店舗×日）。時間を選ばない設定のときは出さない
+  if ((Number(A.data.config.settings.interval) || 0) <= 0) return h;
   h += '<div class="group" style="margin-top:22px"><h3>時間帯ごとの予約件数</h3>';
   var cells = {};
   live.forEach(function (o) { var k = o.storeId + '|' + o.date; cells[k] = cells[k] || {}; cells[k][o.time] = (cells[k][o.time] || 0) + 1; });
@@ -957,14 +989,14 @@ function aSlots() {
     '<label>終了日<input type="date" id="b-to" data-bk="to" value="' + esc(bs.to) + '"></label>' +
     '<label>受付開始<input type="time" id="b-start" data-bk="start" step="600" value="' + esc(bs.start) + '"></label>' +
     '<label>受付終了<input type="time" id="b-end" data-bk="end" step="600" value="' + esc(bs.end) + '"></label>' +
-    '<label>' + esc(d.settings.interval || 30) + '分あたり上限<input type="number" id="b-cap" data-bk="cap" min="0" value="' + esc(bs.cap) + '"></label>' +
+    '<label>' + capLabel() + '<input type="number" id="b-cap" data-bk="cap" min="0" value="' + esc(bs.cap) + '"></label>' +
     '<button class="btn sm" data-act="bulkAdd">追加する</button></div>' +
-    '<p class="hint">「上限」は' + esc(d.settings.interval || 30) + '分ごとの区切りに入れる予約件数です。0にすると無制限になります。</p></div>';
+    '<p class="hint">' + (Number(d.settings.interval) > 0 ? '「上限」は' + esc(d.settings.interval) + '分ごとの区切りに入れる予約件数です。' : 'お客様は時間を選ばず、ここで入れた受付開始〜受付終了の時間が「受取時間」として表示されます。「上限」はその日の予約件数です。') + '0にすると無制限になります。</p></div>';
   d.stores.forEach(function (s) {
     var rows = d.slots.map(function (x, i) { return { x: x, i: i }; }).filter(function (r) { return r.x.storeId === s.id; })
       .sort(function (a, b) { return (a.x.date + a.x.start) < (b.x.date + b.x.start) ? -1 : 1; });
     h += '<div class="group"><h3>' + esc(s.name) + (s.active ? '' : '（受付停止中）') + '</h3><div class="tbl-wrap"><table><thead><tr><th>日付</th><th>受付開始</th><th>受付終了</th><th class="n">' +
-      esc(d.settings.interval || 30) + '分あたり上限</th><th></th></tr></thead><tbody>';
+      capLabel() + '</th><th></th></tr></thead><tbody>';
     if (!rows.length) h += '<tr><td colspan="5" style="color:var(--muted)">受取日時が登録されていません。</td></tr>';
     rows.forEach(function (r) {
       h += '<tr><td><input type="date" id="sl-d-' + r.i + '" data-t="slots" data-i="' + r.i + '" data-k="date" value="' + esc(r.x.date) + '"> <small>' + fmtDate(r.x.date).replace(/^.*（/, '（') + '</small></td>' +
@@ -976,6 +1008,10 @@ function aSlots() {
     h += '</tbody></table></div><div><button class="btn sm ghost" data-act="addSlot" data-id="' + esc(s.id) + '">1日追加</button></div></div>';
   });
   return h;
+}
+function capLabel() {
+  var iv = Number(A.draft.settings.interval) || 0;
+  return iv > 0 ? iv + '分あたり上限' : '1日あたり上限';
 }
 function aProducts() {
   var d = A.draft, sold = {};
@@ -1019,7 +1055,7 @@ function aSettings() {
     else if (k === 'title') h += '<label class="f full">' + esc(d[1]) + '<input type="text" id="se-' + k + '" data-t="settings" data-k="' + k + '" value="' + esc(v) + '"></label>';
     else h += '<label class="f">' + esc(d[1]) + '<input type="number" min="0" id="se-' + k + '" data-t="settings" data-k="' + k + '" value="' + esc(v) + '"></label>';
   });
-  h += '</div></div><p class="hint">受取時間の区切りを変えると、受取日時の「上限件数」もその区切りごとの件数になります。受付中に変えるとすでに入った予約の時間とずれるため、受付開始前に決めておいてください。</p>';
+  h += '</div></div><p class="hint">受取時間の区切りを0にすると、お客様は時間を選ばず、受取日時で設定した「受付開始〜受付終了」が受取時間として表示されます。30などにすると、その分数ごとの時間を選んでもらう形になり、「上限件数」もその区切りごとの件数になります。受付中に変えるとすでに入った予約の時間とずれるため、受付開始前に決めておいてください。</p>';
   h += IS_LIVE ? '<div class="panel" style="margin-top:22px"><h3>管理パスワードの変更</h3><div class="fields">' +
       '<label class="f">新しいパスワード（6文字以上）<input type="password" id="pw-new1" autocomplete="new-password"></label>' +
       '<label class="f">もう一度入力<input type="password" id="pw-new2" autocomplete="new-password"></label></div>' +
