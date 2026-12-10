@@ -1,0 +1,1159 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="一休そばの年越しそばWEB予約。受取店舗と日時を選んでご予約、お支払いは受取時に現金で。">
+<link rel="preconnect" href="https://gcookmkegfdbmevbkteo.supabase.co" crossorigin>
+<title>WEB版 年越しそば ご予約｜一休そば</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@600;800&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
+<style>
+/* 構成：一列の申込用紙。上から順に「店・日・時・品・お名前」を埋め、下の帳場バーで確定。藍を主、朱は受付番号の判だけ。 */
+:root {
+  --bg: #f2f1ed; --surface: #fffefb; --sunk: #e8e6e0; --ink: #1c1e22; --muted: #66645e; --line: #d6d3cb;
+  --accent: #22446a; --accent-soft: #e2e8f0; --on-accent: #ffffff; --shu: #b83a25; --ok: #2c6a43; --warn: #93620c;
+  --display: "Shippori Mincho B1", "Hiragino Mincho ProN", "Yu Mincho", serif;
+  --body: "Zen Kaku Gothic New", "Hiragino Sans", "Yu Gothic", "Meiryo", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #141619; --surface: #1d2025; --sunk: #262a30; --ink: #ebeae6; --muted: #a29f98; --line: #363a41;
+    --accent: #93b3da; --accent-soft: #23303f; --on-accent: #0f1620; --shu: #e27560; --ok: #79c495; --warn: #e0b45c;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #141619; --surface: #1d2025; --sunk: #262a30; --ink: #ebeae6; --muted: #a29f98; --line: #363a41;
+  --accent: #93b3da; --accent-soft: #23303f; --on-accent: #0f1620; --shu: #e27560; --ok: #79c495; --warn: #e0b45c;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+[hidden] { display: none !important; }
+body {
+  background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 16px; line-height: 1.7;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  -webkit-text-size-adjust: 100%;
+}
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.wrap { max-width: 680px; margin: 0 auto; padding-block: 28px 150px; }
+.wrap.wide { max-width: 1120px; padding-block: 20px 120px; }
+
+.demo {
+  max-width: 1120px; margin: 12px auto 0; padding: 8px 12px; border: 1px dashed var(--line); border-radius: 8px;
+  display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; font-size: 13px; color: var(--muted);
+}
+.demo strong { color: var(--ink); }
+.demo .sp { flex: 1; }
+
+/* 見出し */
+.mast { display: grid; gap: 10px; padding-bottom: 22px; border-bottom: 1px solid var(--line); }
+.eyebrow { font-size: 12px; letter-spacing: .18em; color: var(--muted); }
+.brand { font-family: var(--display); font-weight: 800; font-size: 13px; letter-spacing: .14em; color: var(--accent); }
+h1 .tw { display: inline-block; }
+h1 { font-family: var(--display); font-weight: 800; font-size: clamp(30px, 7vw, 42px); line-height: 1.25; margin: 0; text-wrap: balance; letter-spacing: .02em; }
+.lead { margin: 0; color: var(--muted); max-width: 36em; }
+.pay { display: inline-flex; gap: 8px; align-items: center; font-size: 14px; font-weight: 500; padding: 4px 12px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); justify-self: start; }
+
+/* 申込の段 */
+.step { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 4px 14px; padding-block: 24px; border-bottom: 1px solid var(--line); }
+.num { font-family: var(--display); font-weight: 800; font-size: 22px; line-height: 1.3; color: var(--accent); text-align: center; }
+.step.off .num, .step.off h2 { color: var(--muted); }
+.step h2 { font-family: var(--display); font-weight: 600; font-size: 20px; margin: 0; line-height: 1.3; }
+.step .body { grid-column: 2; display: grid; gap: 12px; margin-top: 8px; min-width: 0; }
+.hint { font-size: 13px; color: var(--muted); margin: 0; }
+
+.opts { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); }
+.opt {
+  text-align: left; border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 12px 14px;
+  display: grid; gap: 2px; transition: border-color .15s, background .15s;
+}
+.opt:hover:not(:disabled) { border-color: var(--accent); }
+.opt .t { font-weight: 700; }
+.opt .s { font-size: 13px; color: var(--muted); }
+.opt[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+.opt[aria-pressed="true"] .s { color: inherit; opacity: .85; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip {
+  border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 8px 12px; min-width: 96px;
+  display: grid; justify-items: center; line-height: 1.35; font-variant-numeric: tabular-nums;
+}
+.chip small { font-size: 11px; color: var(--muted); }
+.chip:hover:not(:disabled) { border-color: var(--accent); }
+.chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.chip[aria-pressed="true"] small { color: inherit; }
+.chip:disabled { background: var(--sunk); color: var(--muted); cursor: not-allowed; text-decoration: line-through; text-decoration-color: var(--line); }
+.chip:disabled small { text-decoration: none; }
+.chip .few { color: var(--warn); font-weight: 700; }
+.chip[aria-pressed="true"] .few { color: inherit; }
+
+.items { display: grid; gap: 0; border-top: 1px solid var(--line); }
+.item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 16px; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.item .nm { font-weight: 700; }
+.item .nm .tw { display: inline-block; }
+.item .ds { font-size: 13px; color: var(--muted); }
+.item .pr { font-variant-numeric: tabular-nums; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; font-weight: 700; }
+.item .pr .eb { font-size: 11px; font-weight: 700; color: var(--shu); border: 1px solid var(--shu); border-radius: 4px; padding: 0 5px; line-height: 1.6; }
+.item .pr .reg { font-size: 13px; font-weight: 400; color: var(--muted); }
+.item .pr .few { color: var(--warn); font-size: 13px; font-weight: 700; margin-left: 6px; }
+.item .pr .out { color: var(--shu); font-size: 13px; font-weight: 700; margin-left: 6px; }
+.stepper { display: inline-grid; grid-template-columns: 40px 44px 40px; align-items: center; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--surface); }
+.stepper button { height: 40px; border: 0; background: transparent; font-size: 20px; line-height: 1; }
+.stepper button:disabled { color: var(--line); cursor: not-allowed; }
+.stepper output { text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+.fields { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); }
+label.f { display: grid; gap: 4px; font-size: 14px; font-weight: 500; min-width: 0; }
+label.f .lb { display: flex; align-items: baseline; gap: 8px; }
+label.f .req { color: var(--shu); font-size: 12px; font-weight: 700; }
+label.f.full { grid-column: 1 / -1; }
+input[type=text], input[type=tel], input[type=password], input[type=number], input[type=date], input[type=time], input[type=datetime-local], select, textarea {
+  width: 100%; min-width: 0; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; background: var(--surface);
+}
+textarea { min-height: 84px; resize: vertical; }
+[aria-invalid="true"] { border-color: var(--shu); box-shadow: 0 0 0 1px var(--shu); }
+
+.alert { border: 1px solid var(--shu); color: var(--shu); background: var(--surface); border-radius: 10px; padding: 10px 14px; font-weight: 500; margin-top: 16px; }
+.okmsg { border: 1px solid var(--ok); color: var(--ok); background: var(--surface); border-radius: 10px; padding: 10px 14px; font-weight: 500; }
+.notice { margin: 20px 0 0; padding: 14px 18px; background: var(--sunk); border-radius: 10px; font-size: 14px; }
+.notice ul { margin: 0; padding-left: 1.2em; display: grid; gap: 4px; }
+
+/* 帳場バー */
+.bar {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; background: var(--surface); border-top: 1px solid var(--line);
+  padding: 12px max(16px, env(safe-area-inset-right, 0px)) calc(12px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+}
+.bar-in { max-width: 680px; margin: 0 auto; display: flex; gap: 12px 16px; align-items: center; flex-wrap: wrap; }
+.bar .sum { flex: 1; min-width: 0; display: grid; line-height: 1.4; }
+.bar .sum .where { font-size: 13px; color: var(--muted); line-height: 1.35; }
+.bar .sum .tot { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.bar .sum .tot small { font-size: 13px; font-weight: 500; color: var(--muted); margin-left: 6px; }
+.btn { border: 1px solid var(--accent); background: var(--accent); color: var(--on-accent); border-radius: 10px; padding: 11px 20px; font-weight: 700; }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.btn.ghost { background: transparent; color: var(--accent); }
+.btn.sm { padding: 6px 12px; font-size: 14px; border-radius: 8px; }
+.btn.danger { border-color: var(--shu); background: transparent; color: var(--shu); }
+.link { background: none; border: 0; padding: 0; color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+
+/* 確認・完了 */
+.sheet { margin-top: 24px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 20px; display: grid; gap: 16px; }
+.dl { display: grid; grid-template-columns: 7em minmax(0, 1fr); gap: 8px 16px; margin: 0; }
+.dl dt { color: var(--muted); font-size: 14px; }
+.dl dd { margin: 0; font-weight: 500; min-width: 0; overflow-wrap: anywhere; }
+.lines { display: grid; gap: 4px; font-variant-numeric: tabular-nums; }
+.lines div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.lines .ln { min-width: 0; }
+.lines .q { white-space: nowrap; margin-left: .4em; }
+.lines .am { white-space: nowrap; }
+.lines .total { border-top: 1px solid var(--line); padding-top: 6px; margin-top: 4px; font-weight: 700; font-size: 18px; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; }
+.stamp { display: grid; justify-items: center; gap: 4px; padding: 8px 0 4px; text-align: center; }
+.stamp .lbl { font-size: 13px; letter-spacing: .2em; color: var(--muted); }
+.stamp .no {
+  font-family: var(--display); font-weight: 800; font-size: 46px; line-height: 1; color: var(--shu);
+  border: 3px solid var(--shu); border-radius: 8px; padding: 10px 22px 12px; font-variant-numeric: tabular-nums; letter-spacing: .06em;
+}
+.foot { margin-top: 28px; font-size: 14px; color: var(--muted); display: flex; gap: 16px; flex-wrap: wrap; }
+.center { text-align: center; padding: 60px 0; color: var(--muted); }
+
+/* 管理画面 */
+.ahead { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: baseline; justify-content: space-between; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+.ahead h1 { font-size: 26px; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; margin: 16px 0 18px; }
+.tab { border: 1px solid transparent; background: transparent; border-radius: 8px; padding: 7px 14px; font-weight: 500; color: var(--muted); }
+.tab[aria-selected="true"] { background: var(--surface); border-color: var(--line); color: var(--ink); font-weight: 700; }
+.filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin-bottom: 14px; }
+.filters label { display: grid; gap: 2px; font-size: 12px; color: var(--muted); min-width: 0; }
+.filters select, .filters input { width: auto; min-width: 120px; padding: 7px 10px; }
+.kpis { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-bottom: 12px; font-variant-numeric: tabular-nums; }
+.kpis div { display: grid; line-height: 1.3; }
+.kpis span { font-size: 12px; color: var(--muted); }
+.kpis b { font-size: 22px; }
+.tbl-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { padding: 9px 12px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+th { font-size: 12px; color: var(--muted); font-weight: 500; background: var(--sunk); white-space: nowrap; }
+tr:last-child td { border-bottom: 0; }
+td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+td.nowrap { white-space: nowrap; }
+td input, td select { padding: 6px 8px; }
+td input[type=number] { width: 90px; }
+td input[type=date] { min-width: 140px; }
+td input[type=time] { min-width: 104px; }
+tr.muted td { color: var(--muted); }
+.pill { display: inline-block; font-size: 12px; font-weight: 700; padding: 1px 9px; border-radius: 999px; border: 1px solid currentColor; white-space: nowrap; }
+.pill.yoyaku { color: var(--accent); }
+.pill.done { color: var(--ok); }
+.pill.cancel { color: var(--shu); }
+.rowbtns { display: flex; gap: 6px; flex-wrap: wrap; }
+.group { margin-bottom: 22px; display: grid; gap: 10px; }
+.group h3 { font-family: var(--display); font-size: 18px; margin: 0; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px; display: grid; gap: 12px; }
+.panel h3 { margin: 0; font-size: 15px; }
+.bulk { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
+.bulk label { display: grid; gap: 2px; font-size: 12px; color: var(--muted); }
+.bulk input, .bulk select { width: auto; padding: 7px 10px; }
+.savebar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; background: var(--ink); color: var(--bg);
+  padding: 10px max(16px, env(safe-area-inset-right, 0px)) calc(10px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
+.savebar .in { max-width: 1120px; margin: 0 auto; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.savebar .in span { flex: 1; min-width: 0; }
+.savebar .btn { background: var(--bg); color: var(--ink); border-color: var(--bg); }
+.savebar .btn.ghost { background: transparent; color: var(--bg); border-color: var(--bg); }
+.login { max-width: 360px; margin: 60px auto; display: grid; gap: 14px; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+@media (max-width: 520px) {
+  .wrap { padding-block: 20px 150px; }
+  .step { grid-template-columns: auto minmax(0, 1fr); gap: 4px 10px; padding-block: 20px; }
+  .num { font-size: 20px; text-align: left; }
+  .step .body { grid-column: 1 / -1; }
+  .opts { grid-template-columns: minmax(0, 1fr); }
+  .chips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .chip { min-width: 0; }
+  .item { gap: 6px 12px; }
+  .dl { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .dl dd { margin-bottom: 8px; }
+  .actions { flex-direction: column-reverse; }
+  .actions .btn { width: 100%; }
+  .bar-in { flex-wrap: nowrap; }
+  .bar .btn { padding: 11px 14px; white-space: nowrap; }
+  .stamp .no { font-size: 40px; }
+  .demo .btn { flex: 1; text-align: center; }
+  .ahead h1 { font-size: 22px; }
+  .tabs { flex-wrap: nowrap; overflow-x: auto; }
+  .tab { white-space: nowrap; }
+  .filters label { flex: 1 1 140px; }
+  .filters select, .filters input { width: 100%; min-width: 0; }
+  .filters .btn { width: 100%; }
+  .bulk label { flex: 1 1 140px; }
+  .bulk input, .bulk select { width: 100%; }
+  .bulk .btn { width: 100%; }
+  .savebar .in span { flex-basis: 100%; font-size: 13px; }
+  .savebar .btn { flex: 1; }
+}
+@media (max-width: 640px) {
+  .tbl-wrap.cards { overflow: visible; border: 0; background: transparent; }
+  .tbl-wrap.cards table, .tbl-wrap.cards tbody { display: block; }
+  .tbl-wrap.cards thead { display: none; }
+  .tbl-wrap.cards tr { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 10px; align-items: center;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; }
+  .tbl-wrap.cards td { display: block; border: 0; padding: 0; min-width: 0; text-align: left; white-space: normal; }
+  .tbl-wrap.cards td.c-no b { font-size: 18px; }
+  .tbl-wrap.cards td[data-l] { grid-column: 1 / -1; position: relative; padding-left: 5em; }
+  .tbl-wrap.cards td[data-l]::before { content: attr(data-l); position: absolute; left: 0; top: 2px; font-size: 12px; color: var(--muted); }
+  .tbl-wrap.cards td.c-act { grid-column: 1 / -1; padding-top: 6px; }
+  .tbl-wrap.cards td.c-act .rowbtns .btn { flex: 1; }
+  .tbl-wrap.cards td.c-empty { grid-column: 1 / -1; }
+}
+</style>
+</head>
+<body>
+
+<div id="demo" class="demo" hidden></div>
+<div id="app"><div class="center">読み込み中です…</div></div>
+<script>
+// ===== 共通ロジック（Code.gs と Index.html に同じ内容が入っています） =====
+var SETTING_DEFS = [
+  ['title', 'サイト名', 'WEB版　年越しそば ご予約'],
+  ['lead', 'ごあいさつ文', '一年の締めは、一休そばの味をご自宅で。ご予約いただいた年越しそばを、店頭でお受け取りいただけます。'],
+  ['notice', '注意事項（1行に1項目）', 'お支払いは受取時に現金でお願いいたします。\nご予約の変更・キャンセルは受取店舗へお電話ください。\n受取時間をすぎてもお越しにならない場合、お電話することがあります。'],
+  ['openAt', '受付開始日時（空欄なら今すぐ受付）', ''],
+  ['closeAt', '受付締切日時（空欄なら締切なし）', ''],
+  ['interval', '受取時間の区切り（分）', '30'],
+  ['leadMin', '受取の何分前まで予約できるか（分）', '120'],
+  ['maxQty', '1回の予約の最大点数', '20'],
+  ['earlyUntil', '早期ご予約価格の期限（この日時まで早期価格。空欄なら早期価格なし）', '2026-12-25 23:59'],
+  ['privacy', '個人情報の取り扱い（入力欄の下に表示）', 'ご入力いただいたお名前・ご住所・お電話番号は、ご予約の受付、ご連絡、商品のお渡しのためにのみ使用します。']
+];
+
+function pad2(n) { return ('0' + n).slice(-2); }
+function toHalf(s) {
+  return String(s == null ? '' : s).replace(/[０-９：－／]/g, function (c) {
+    return String.fromCharCode(c.charCodeAt(0) - 0xFEE0);
+  });
+}
+function normDate(s) {
+  var m = toHalf(s).trim().match(/^(\d{4})[-\/.年](\d{1,2})[-\/.月](\d{1,2})/);
+  return m ? m[1] + '-' + pad2(m[2]) + '-' + pad2(m[3]) : '';
+}
+function normTime(s) {
+  var m = toHalf(s).trim().match(/^(\d{1,2})[:時](\d{2})/);
+  return m ? pad2(m[1]) + ':' + m[2] : '';
+}
+function normStamp(s) {
+  s = toHalf(s).trim().replace('T', ' ');
+  if (!s) return '';
+  var p = s.split(/\s+/);
+  var d = normDate(p[0]);
+  if (!d) return '';
+  return d + ' ' + (normTime(p[1] || '') || '00:00');
+}
+function toMin(t) { var p = t.split(':'); return Number(p[0]) * 60 + Number(p[1]); }
+function fromMin(m) { return pad2(Math.floor(m / 60)) + ':' + pad2(m % 60); }
+function stampAdd(stamp, min) {
+  var d = stamp.slice(0, 10).split('-'), t = stamp.slice(11, 16).split(':');
+  var x = new Date(Date.UTC(+d[0], +d[1] - 1, +d[2], +t[0], +t[1] + min));
+  return x.getUTCFullYear() + '-' + pad2(x.getUTCMonth() + 1) + '-' + pad2(x.getUTCDate()) + ' ' +
+    pad2(x.getUTCHours()) + ':' + pad2(x.getUTCMinutes());
+}
+function openStatus(cfg, now) {
+  var o = normStamp(cfg.settings.openAt), c = normStamp(cfg.settings.closeAt);
+  if (o && now < o) return 'before';
+  if (c && now > c) return 'after';
+  return 'open';
+}
+function buildAvailability(cfg, orders, now) {
+  var interval = Math.max(10, Number(cfg.settings.interval) || 30);
+  var limit = stampAdd(now, Number(cfg.settings.leadMin) || 0);
+  var used = {}, sold = {};
+  orders.forEach(function (o) {
+    if (o.status === 'キャンセル') return;
+    var k = o.storeId + '|' + o.date + '|' + o.time;
+    used[k] = (used[k] || 0) + 1;
+    (o.items || []).forEach(function (i) { sold[i.id] = (sold[i.id] || 0) + Number(i.qty || 0); });
+  });
+  var active = {};
+  cfg.stores.forEach(function (s) { if (s.active) active[s.id] = true; });
+  var seen = {}, windows = [];
+  cfg.slots.forEach(function (sl) {
+    if (!active[sl.storeId] || !sl.date || !sl.start || !sl.end) return;
+    for (var m = toMin(sl.start); m + interval <= toMin(sl.end); m += interval) {
+      var time = fromMin(m), k = sl.storeId + '|' + sl.date + '|' + time;
+      if (seen[k]) continue;
+      seen[k] = true;
+      var cap = Number(sl.cap) || 0;
+      var left = cap > 0 ? Math.max(0, cap - (used[k] || 0)) : null;
+      var past = (sl.date + ' ' + time) < limit;
+      windows.push({ storeId: sl.storeId, date: sl.date, time: time, end: fromMin(m + interval),
+        left: left, past: past, ok: !past && (left === null || left > 0) });
+    }
+  });
+  windows.sort(function (a, b) { return (a.date + a.time) < (b.date + b.time) ? -1 : 1; });
+  var products = cfg.products.filter(function (p) { return p.active && p.name; })
+    .slice().sort(function (a, b) { return (Number(a.sort) || 0) - (Number(b.sort) || 0); })
+    .map(function (p) {
+      var lim = Number(p.limit) || 0;
+      var regular = Number(p.price) || 0, ep = Number(p.priceEarly) || 0;
+      var early = ep > 0 && isEarly(cfg, now);
+      return { id: p.id, name: p.name, price: early ? ep : regular, regular: regular, early: early, desc: p.desc || '',
+        left: lim > 0 ? Math.max(0, lim - (sold[p.id] || 0)) : null };
+    });
+  return { windows: windows, products: products, sold: sold, used: used };
+}
+function toKatakana(s) {
+  return String(s || '').replace(/[\u3041-\u3096]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) + 0x60); });
+}
+// お客様情報のチェック（すべて必須）。エラーがなければ整えた値を返す
+function checkCustomer(p) {
+  var name = String(p.name || '').trim();
+  var kana = toKatakana(String(p.kana || '').trim()).replace(/\s+/g, ' ');
+  var tel = toHalf(p.tel).replace(/[^\d]/g, '');
+  var zip = toHalf(p.zip).replace(/[^\d]/g, '');
+  var address = toHalf(String(p.address || '').trim());
+  var note = String(p.note || '').trim();
+  if (!name) return { error: 'お名前を入れてください。', field: 'name' };
+  if (!kana) return { error: 'フリガナを入れてください。', field: 'kana' };
+  if (!/^[\u30A0-\u30FF\s　ー]+$/.test(kana)) return { error: 'フリガナはカタカナで入れてください。', field: 'kana' };
+  if (tel.length < 10 || tel.length > 11) return { error: '電話番号を10〜11桁で入れてください。', field: 'tel' };
+  if (zip.length !== 7) return { error: '郵便番号を7桁で入れてください。', field: 'zip' };
+  if (address.length < 4) return { error: 'ご住所を入れてください。', field: 'address' };
+  if (!note) return { error: 'ご要望欄を入れてください（特にない場合は「なし」とご記入ください）。', field: 'note' };
+  return { value: { name: name.slice(0, 50), kana: kana.slice(0, 50), tel: tel, zip: zip.slice(0, 3) + '-' + zip.slice(3),
+    address: address.slice(0, 120), note: note.slice(0, 300) } };
+}
+function isEarly(cfg, now) {
+  var u = normStamp(cfg.settings.earlyUntil);
+  return !!u && now <= u;
+}
+function summarize(items) {
+  return items.map(function (i) { return i.name + '×' + i.qty; }).join(' / ');
+}
+function checkOrder(cfg, orders, now, p) {
+  var st = openStatus(cfg, now);
+  if (st === 'before') return { error: 'まだ予約受付前です。' };
+  if (st === 'after') return { error: '予約受付は終了しました。' };
+  var store = cfg.stores.filter(function (s) { return s.id === p.storeId && s.active; })[0];
+  if (!store) return { error: '受取店舗を選んでください。' };
+  var av = buildAvailability(cfg, orders, now);
+  var w = av.windows.filter(function (x) { return x.storeId === p.storeId && x.date === p.date && x.time === p.time; })[0];
+  if (!w) return { error: '受取日と時間を選んでください。' };
+  if (w.past) return { error: 'この受取時間の予約受付は締め切りました。別の時間をお選びください。' };
+  if (!w.ok) return { error: 'この受取時間は満枠になりました。別の時間をお選びください。' };
+  var items = [], qty = 0, total = 0;
+  var list = p.items || [];
+  for (var i = 0; i < list.length; i++) {
+    var n = Math.floor(Number(list[i].qty) || 0);
+    if (n <= 0) continue;
+    var pr = av.products.filter(function (x) { return x.id === list[i].id; })[0];
+    if (!pr) return { error: '受付していない商品が含まれています。' };
+    if (pr.left !== null && n > pr.left) {
+      return { error: pr.left > 0 ? '「' + pr.name + '」は残り' + pr.left + '点です。' : '「' + pr.name + '」は完売しました。' };
+    }
+    items.push({ id: pr.id, name: pr.name, price: pr.price, qty: n });
+    qty += n; total += pr.price * n;
+  }
+  if (!qty) return { error: '商品の数量を選んでください。' };
+  var max = Number(cfg.settings.maxQty) || 0;
+  if (max && qty > max) return { error: '1回のご予約は' + max + '点までです。' };
+  var cu = checkCustomer(p);
+  if (cu.error) return { error: cu.error };
+  var c = cu.value;
+  return { order: {
+    storeId: store.id, storeName: store.name, date: p.date, time: p.time, end: w.end,
+    name: c.name, kana: c.kana, tel: c.tel, zip: c.zip, address: c.address, note: c.note,
+    items: items, qty: qty, total: total
+  } };
+}
+// ===== 共通ロジックここまで =====
+
+// ===== 画面側 =====
+var API_URL = 'https://gcookmkegfdbmevbkteo.supabase.co/functions/v1/toshikoshi';
+var IS_LIVE = !!API_URL;
+var app = document.getElementById('app');
+var WD = ['日', '月', '火', '水', '木', '金', '土'];
+
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function yen(n) { return '¥' + Number(n || 0).toLocaleString('ja-JP'); }
+function titleHtml(t) {
+  return String(t || '').split(/[\s　]+/).filter(Boolean).map(function (w) { return '<span class="tw">' + esc(w) + '</span>'; }).join(' ');
+}
+function fmtShort(d) {
+  if (!d) return '';
+  var p = d.split('-'), x = new Date(+p[0], +p[1] - 1, +p[2]);
+  return (+p[1]) + '/' + (+p[2]) + '(' + WD[x.getDay()] + ')';
+}
+function fmtDate(d) {
+  if (!d) return '';
+  var p = d.split('-'), x = new Date(+p[0], +p[1] - 1, +p[2]);
+  return (+p[1]) + '月' + (+p[2]) + '日（' + WD[x.getDay()] + '）';
+}
+function nowLocal() {
+  var parts = new Intl.DateTimeFormat('ja-JP', { timeZone: 'Asia/Tokyo', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date());
+  var g = function (t) { return (parts.filter(function (p) { return p.type === t; })[0] || {}).value || '00'; };
+  return g('year') + '-' + g('month') + '-' + g('day') + ' ' + (g('hour') === '24' ? '00' : g('hour')) + ':' + g('minute');
+}
+function uid(prefix) { return prefix + Date.now().toString(36) + Math.floor(Math.random() * 1000).toString(36); }
+function clone(v) { return JSON.parse(JSON.stringify(v)); }
+
+// ---------- 通信（本番 / デモ） ----------
+function liveCall(body) {
+  return fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+    .then(function (r) { return r.json().catch(function () { throw new Error('通信に失敗しました'); }); });
+}
+var Mock = (function () {
+  var KEY = 'toshikoshi-soba-demo-5', mem = null;
+  function seed() {
+    var settings = {};
+    SETTING_DEFS.forEach(function (s) { settings[s[0]] = s[2]; });
+    var slots = [], n = 1;
+    ['2026-12-27', '2026-12-28', '2026-12-29', '2026-12-30'].forEach(function (d) { slots.push({ id: 'T' + (n++), storeId: 'S2', date: d, start: '11:00', end: '15:00', cap: 6 }); });
+    slots.push({ id: 'T' + (n++), storeId: 'S2', date: '2026-12-31', start: '11:00', end: '13:00', cap: 10 });
+    ['2026-12-29', '2026-12-30'].forEach(function (d) { slots.push({ id: 'T' + (n++), storeId: 'S1', date: d, start: '10:00', end: '18:00', cap: 8 }); });
+    slots.push({ id: 'T' + (n++), storeId: 'S1', date: '2026-12-31', start: '09:00', end: '14:00', cap: 12 });
+    var products = [
+      { id: 'P1', name: '年越し生そば（冷つゆ） 2人前〈つゆ付き〉', price: 1400, priceEarly: 1300, desc: '内容：生そば、つゆ、説明書', limit: 0, sort: 1, active: true },
+      { id: 'P2', name: '年越しかけそば 2人前〈専用出汁パック付き〉', price: 1500, priceEarly: 1400, desc: '内容：生そば、熟成本返し、専用出汁パック、説明書／※薬味・蒲鉾は含まれておりません', limit: 0, sort: 2, active: true },
+      { id: 'P3', name: '鴨せいろ蕎麦 2人前〈つゆ付き〉', price: 2800, priceEarly: 2600, desc: '内容：生そば、つゆ、あい鴨肉ほか、説明書／※薬味は含まれておりません', limit: 0, sort: 3, active: true },
+      { id: 'P4', name: '蕎麦屋のもつ鍋 2人前〈〆そば付き〉', price: 3500, priceEarly: 3300, desc: '内容：牛もつ、豚もつ、〆のそば、熟成本返し（鍋用）、専用出汁パック、薬味、説明書／※キャベツ・ニラ・豆腐はご用意ください', limit: 0, sort: 4, active: true }
+    ];
+    var it = function (id, q) { var p = products.filter(function (x) { return x.id === id; })[0]; return { id: id, name: p.name, price: p.priceEarly || p.price, qty: q }; };
+    var mk = function (no, st, sid, sname, d, t, e, nm, items) {
+      var o = { no: no, createdAt: '2026-10-27 12:00', status: st, storeId: sid, storeName: sname, date: d, time: t, end: e, name: nm, kana: '', tel: '09000000000', zip: '000-0000', address: '例）〇〇市〇〇町1-2-3', note: 'なし', items: items, updatedAt: '2026-10-27 12:00' };
+      o.qty = items.reduce(function (a, i) { return a + i.qty; }, 0); o.total = items.reduce(function (a, i) { return a + i.qty * i.price; }, 0); o.summary = summarize(items);
+      return o;
+    };
+    var orders = [
+      mk('1001', '予約', 'S2', '〇〇店（例）', '2026-12-31', '11:00', '11:30', '例）山田 花子', [it('P1', 2), it('P3', 2)]),
+      mk('1002', '予約', 'S2', '〇〇店（例）', '2026-12-31', '11:00', '11:30', '例）佐藤 一郎', [it('P2', 1)]),
+      mk('1003', '予約', 'S1', '本店（例）', '2026-12-30', '15:00', '15:30', '例）鈴木 恵', [it('P1', 1), it('P4', 2)]),
+      mk('1004', 'キャンセル', 'S1', '本店（例）', '2026-12-31', '10:00', '10:30', '例）高橋 健', [it('P2', 2)])
+    ];
+    return {
+      config: {
+        settings: settings,
+        stores: [
+          { id: 'S1', name: '本店（例）', address: '〇〇市〇〇町1-2-3', tel: '0000-00-0000', active: true },
+          { id: 'S2', name: '〇〇店（例）', address: '〇〇市〇〇通4-5-6', tel: '0000-00-0001', active: true }
+        ],
+        slots: slots, products: products
+      },
+      orders: orders, seq: 1004
+    };
+  }
+  function load() {
+    if (mem) return mem;
+    try { var s = localStorage.getItem(KEY); if (s) mem = JSON.parse(s); } catch (e) {}
+    if (!mem) mem = seed();
+    return mem;
+  }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (e) {} }
+  function later(v) { return new Promise(function (r) { setTimeout(function () { r(clone(v)); }, 200); }); }
+  function adminData(d) { return { ok: true, config: d.config, orders: d.orders, now: nowLocal(), sheetUrl: '' }; }
+  return {
+    getPublic: function () {
+      var d = load(), now = nowLocal(), av = buildAvailability(d.config, d.orders, now);
+      return later({ settings: d.config.settings, stores: d.config.stores.filter(function (s) { return s.active; }), windows: av.windows, products: av.products, status: openStatus(d.config, now), now: now });
+    },
+    createOrder: function (p) {
+      var d = load(), now = nowLocal(), r = checkOrder(d.config, d.orders, now, p);
+      if (r.error) return later({ ok: false, error: r.error });
+      d.seq += 1;
+      var o = Object.assign(r.order, { no: String(d.seq), createdAt: now, status: '予約', updatedAt: now, summary: summarize(r.order.items) });
+      d.orders.push(o); save();
+      return later({ ok: true, order: o });
+    },
+    lookupOrder: function (no, tel) {
+      no = toHalf(no).trim(); tel = toHalf(tel).replace(/[^\d]/g, '');
+      var o = load().orders.filter(function (x) { return x.no === no && x.tel === tel; })[0];
+      return later(o ? { ok: true, order: o } : { ok: false, error: '受付番号と電話番号に一致するご予約が見つかりません。' });
+    },
+    adminApi: function (pw, action, data) {
+      if (pw !== 'demo') return later({ ok: false, error: 'パスワードが違います。（デモのパスワードは demo）' });
+      var d = load();
+      if (action === 'saveConfig') { d.config = clone(data); save(); }
+      if (action === 'setStatus') {
+        d.orders.forEach(function (o) { if (o.no === data.no) { o.status = data.status; o.updatedAt = nowLocal(); } });
+        save();
+      }
+      return later(adminData(d));
+    },
+    reset: function () { mem = seed(); save(); }
+  };
+})();
+var API = IS_LIVE ? {
+  getPublic: function () {
+    return liveCall({ action: 'public' }).then(function (r) { if (!r.settings) throw new Error(r.error || '読み込みに失敗しました'); return r; });
+  },
+  createOrder: function (p) { return liveCall({ action: 'create', payload: p }); },
+  lookupOrder: function (n, t) { return liveCall({ action: 'lookup', no: n, tel: t }); },
+  adminApi: function (pw, a, d) { return liveCall({ action: 'admin', pw: pw, op: a, data: d || null }); }
+} : Mock;
+
+// ================= お客様画面 =================
+var C = { data: null, storeId: '', date: '', time: '', qty: {}, name: '', kana: '', tel: '', zip: '', address: '', note: '', view: 'form', errField: '', err: '', busy: false, done: null, lk: { no: '', tel: '', res: null, err: '' } };
+
+function startCustomer() {
+  app.innerHTML = '<div class="center">読み込み中です…</div>';
+  API.getPublic().then(function (d) {
+    C.data = d;
+    if (d.stores.length === 1) C.storeId = d.stores[0].id;
+    renderC();
+  }).catch(function (e) { app.innerHTML = '<div class="wrap"><div class="alert">読み込みに失敗しました。時間をおいて再読み込みしてください。（' + esc(e.message) + '）</div></div>'; });
+}
+function refreshData() {
+  return API.getPublic().then(function (d) { C.data = d; validSel(); });
+}
+function validSel() {
+  var d = C.data;
+  if (!d.stores.some(function (s) { return s.id === C.storeId; })) { C.storeId = ''; }
+  if (!datesFor(C.storeId).some(function (x) { return x.date === C.date; })) C.date = '';
+  var w = winFor(C.storeId, C.date).filter(function (x) { return x.time === C.time; })[0];
+  if (!w || !w.ok) C.time = '';
+}
+function datesFor(sid) {
+  var map = {}, list = [];
+  C.data.windows.forEach(function (w) {
+    if (w.storeId !== sid) return;
+    if (!map[w.date]) { map[w.date] = { date: w.date, any: false, open: false }; list.push(map[w.date]); }
+    if (!w.past) map[w.date].any = true;
+    if (w.ok) map[w.date].open = true;
+  });
+  return list.filter(function (x) { return x.any; });
+}
+function winFor(sid, date) { return C.data.windows.filter(function (w) { return w.storeId === sid && w.date === date && !w.past; }); }
+function prod(id) { return C.data.products.filter(function (p) { return p.id === id; })[0]; }
+function totals() {
+  var q = 0, t = 0;
+  C.data.products.forEach(function (p) { var n = C.qty[p.id] || 0; q += n; t += n * p.price; });
+  return { qty: q, total: t };
+}
+function storeName(id) { var s = C.data.stores.filter(function (x) { return x.id === id; })[0]; return s ? s.name : ''; }
+function winOf() { return winFor(C.storeId, C.date).filter(function (w) { return w.time === C.time; })[0]; }
+
+function headerHtml() {
+  var s = C.data.settings;
+  return '<header class="mast"><div class="brand">TOSIKOSI予約</div><h1>' + titleHtml(s.title) + '</h1>' +
+    (s.lead ? '<p class="lead">' + esc(s.lead) + '</p>' : '') +
+    '<span class="pay">お支払いは受取時に現金で</span></header>';
+}
+function noticeHtml() {
+  var lines = String(C.data.settings.notice || '').split(/\n/).filter(function (x) { return x.trim(); });
+  if (!lines.length) return '';
+  return '<div class="notice"><ul>' + lines.map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ul></div>';
+}
+
+function renderC() {
+  var d = C.data;
+  if (C.view === 'lookup') return renderLookup();
+  if (d.status !== 'open') {
+    app.innerHTML = '<div class="wrap">' + headerHtml() + '<div class="sheet"><p style="margin:0;font-weight:700">' +
+      (d.status === 'before' ? 'ご予約の受付開始までお待ちください。' : '今年のご予約受付は終了しました。') +
+      '</p>' + (d.status === 'before' && d.settings.openAt ? '<p class="hint">受付開始：' + esc(normStamp(d.settings.openAt)) + '</p>' : '') +
+      '</div>' + noticeHtml() + footHtml() + '</div>';
+    return;
+  }
+  if (C.view === 'confirm') return renderConfirm();
+  if (C.view === 'done') return renderDone();
+
+  var h = '<div class="wrap">' + headerHtml();
+  if (C.err) h += '<div class="alert" id="err" role="alert">' + esc(C.err) + '</div>';
+
+  // 一 店舗
+  h += '<section class="step"><div class="num">一</div><h2>受取店舗</h2><div class="body"><div class="opts">';
+  d.stores.forEach(function (s) {
+    var has = datesFor(s.id).length > 0;
+    h += '<button class="opt" data-act="store" data-id="' + esc(s.id) + '" aria-pressed="' + (C.storeId === s.id) + '"' + (has ? '' : ' disabled') + '>' +
+      '<span class="t">' + esc(s.name) + '</span>' +
+      (s.address ? '<span class="s">' + esc(s.address) + '</span>' : '') +
+      (s.tel ? '<span class="s">TEL ' + esc(s.tel) + '</span>' : '') +
+      (has ? '' : '<span class="s">受付できる日がありません</span>') + '</button>';
+  });
+  if (!d.stores.length) h += '<p class="hint">現在受付している店舗はありません。</p>';
+  h += '</div></div></section>';
+
+  // 二 日付
+  var dates = C.storeId ? datesFor(C.storeId) : [];
+  h += '<section class="step' + (C.storeId ? '' : ' off') + '"><div class="num">二</div><h2>受取日</h2><div class="body">';
+  if (!C.storeId) h += '<p class="hint">先に受取店舗を選んでください。</p>';
+  else {
+    h += '<div class="chips">';
+    dates.forEach(function (x) {
+      h += '<button class="chip" data-act="date" data-v="' + x.date + '" aria-pressed="' + (C.date === x.date) + '"' + (x.open ? '' : ' disabled') + '>' +
+        '<span>' + fmtDate(x.date) + '</span><small>' + (x.open ? '受付中' : '満枠') + '</small></button>';
+    });
+    h += '</div>';
+  }
+  h += '</div></section>';
+
+  // 三 時間
+  var wins = C.date ? winFor(C.storeId, C.date) : [];
+  h += '<section class="step' + (C.date ? '' : ' off') + '"><div class="num">三</div><h2>受取時間</h2><div class="body">';
+  if (!C.date) h += '<p class="hint">受取日を選ぶと時間が表示されます。</p>';
+  else {
+    h += '<div class="chips">';
+    wins.forEach(function (w) {
+      var small = !w.ok ? '満枠' : (w.left !== null && w.left <= 3 ? '<span class="few">残り' + w.left + '</span>' : '〜' + w.end);
+      h += '<button class="chip" data-act="time" data-v="' + w.time + '" aria-pressed="' + (C.time === w.time) + '"' + (w.ok ? '' : ' disabled') + '>' +
+        '<span>' + w.time + '</span><small>' + small + '</small></button>';
+    });
+    h += '</div><p class="hint">表示の時間帯の中でお越しください。</p>';
+  }
+  h += '</div></section>';
+
+  // 四 商品
+  var tt = totals(), max = Number(d.settings.maxQty) || 0;
+  h += '<section class="step"><div class="num">四</div><h2>ご注文</h2><div class="body"><div class="items">';
+  d.products.forEach(function (p) {
+    var n = C.qty[p.id] || 0, out = p.left === 0;
+    var canInc = !out && (p.left === null || n < p.left) && (!max || tt.qty < max);
+    h += '<div class="item"><div><div class="nm">' + titleHtml(p.name) + '</div>' + (p.desc ? '<div class="ds">' + String(p.desc).split('／').map(esc).join('<br>') + '</div>' : '') +
+      '<div class="pr">' + (p.early && p.regular > p.price ? '<span class="eb">早期ご予約価格</span>' + yen(p.price) + '<s class="reg">通常' + yen(p.regular) + '</s>' : yen(p.price)) + (out ? '<span class="out">完売</span>' : (p.left !== null && p.left <= 10 ? '<span class="few">残り' + p.left + '</span>' : '')) + '</div></div>' +
+      '<div class="stepper" role="group" aria-label="' + esc(p.name) + 'の数量">' +
+      '<button data-act="dec" data-id="' + esc(p.id) + '" aria-label="1つ減らす"' + (n > 0 ? '' : ' disabled') + '>−</button>' +
+      '<output>' + n + '</output>' +
+      '<button data-act="inc" data-id="' + esc(p.id) + '" aria-label="1つ増やす"' + (canInc ? '' : ' disabled') + '>＋</button></div></div>';
+  });
+  if (!d.products.length) h += '<p class="hint">現在受付している商品はありません。</p>';
+  h += '</div>' + (max ? '<p class="hint">1回のご予約は' + max + '点までです。</p>' : '') + '</div></section>';
+
+  // 五 お客様情報
+  var fld = function (k, label, attrs, full) {
+    var bad = C.errField === k ? ' aria-invalid="true"' : '';
+    var input = k === 'note'
+      ? '<textarea id="f-note" data-f="note" required' + bad + ' placeholder="特にない場合は「なし」とご記入ください">' + esc(C.note) + '</textarea>'
+      : '<input id="f-' + k + '" data-f="' + k + '" required' + bad + ' ' + attrs + ' value="' + esc(C[k]) + '">';
+    return '<label class="f' + (full ? ' full' : '') + '"><span class="lb">' + label + '<span class="req">必須</span></span>' + input + '</label>';
+  };
+  h += '<section class="step"><div class="num">五</div><h2>お客様情報</h2><div class="body">' +
+    '<p class="hint">すべての項目をご入力ください。</p><div class="fields">' +
+    fld('name', 'お名前', 'type="text" autocomplete="name" placeholder="一休 太郎"') +
+    fld('kana', 'フリガナ', 'type="text" placeholder="イッキュウ タロウ"') +
+    fld('tel', '電話番号', 'type="tel" autocomplete="tel" inputmode="tel" placeholder="09012345678"') +
+    fld('zip', '郵便番号', 'type="text" autocomplete="postal-code" inputmode="numeric" placeholder="0530000"') +
+    fld('address', 'ご住所', 'type="text" autocomplete="street-address" placeholder="〇〇市〇〇町1丁目2-3"', true) +
+    fld('note', 'ご要望', '', true) +
+    '</div>' + (d.settings.privacy ? '<p class="hint">' + esc(d.settings.privacy) + '</p>' : '') + '</div></section>';
+
+  h += noticeHtml() + footHtml() + '</div>';
+
+  // 帳場バー
+  var ready = C.storeId && C.date && C.time && tt.qty > 0;
+  var w = winOf();
+  var where = C.storeId ? storeName(C.storeId) + (C.date ? '　' + fmtShort(C.date) : '') + (w ? ' ' + w.time + '〜' + w.end : '') : '店舗と日時を選んでください';
+  h += '<div class="bar"><div class="bar-in"><div class="sum"><span class="where">' + esc(where) + '</span>' +
+    '<span class="tot">' + yen(tt.total) + '<small>' + tt.qty + '点・当日現金</small></span></div>' +
+    '<button class="btn" data-act="confirm"' + (ready ? '' : ' disabled') + '>内容を確認する</button></div></div>';
+  app.innerHTML = h;
+}
+function footHtml() {
+  return '<div class="foot"><button class="link" data-act="lookup">ご予約内容の確認</button></div>';
+}
+function linesHtml(items, total) {
+  return '<div class="lines">' + items.map(function (i) {
+    return '<div><span class="ln">' + esc(i.name) + '<span class="q">× ' + i.qty + '</span></span><span class="am">' + yen(i.price * i.qty) + '</span></div>';
+  }).join('') + '<div class="total"><span>合計（受取時に現金）</span><span>' + yen(total) + '</span></div></div>';
+}
+function cartItems() {
+  return C.data.products.filter(function (p) { return (C.qty[p.id] || 0) > 0; }).map(function (p) { return { id: p.id, name: p.name, price: p.price, qty: C.qty[p.id] }; });
+}
+function renderConfirm() {
+  var w = winOf(), tt = totals();
+  app.innerHTML = '<div class="wrap">' + headerHtml() +
+    (C.err ? '<div class="alert" role="alert">' + esc(C.err) + '</div>' : '') +
+    '<div class="sheet"><h2 style="margin:0;font-family:var(--display);font-size:22px">ご予約内容の確認</h2>' +
+    '<dl class="dl"><dt>受取店舗</dt><dd>' + esc(storeName(C.storeId)) + '</dd>' +
+    '<dt>受取日時</dt><dd>' + fmtDate(C.date) + '　' + (w ? w.time + '〜' + w.end : '') + '</dd>' +
+    '<dt>お名前</dt><dd>' + esc(C.name) + (C.kana ? '（' + esc(C.kana) + '）' : '') + '</dd>' +
+    '<dt>電話番号</dt><dd>' + esc(C.tel) + '</dd>' +
+    '<dt>ご住所</dt><dd>〒' + esc(C.zip) + '<br>' + esc(C.address) + '</dd>' +
+    '<dt>ご要望</dt><dd>' + esc(C.note) + '</dd></dl>' +
+    linesHtml(cartItems(), tt.total) +
+    '<p class="hint" style="margin:0">お支払いは受取時に店頭で現金でお願いいたします。</p>' +
+    '<div class="actions"><button class="btn ghost" data-act="back"' + (C.busy ? ' disabled' : '') + '>修正する</button>' +
+    '<button class="btn" data-act="submit"' + (C.busy ? ' disabled' : '') + '>' + (C.busy ? '送信中…' : 'この内容で予約する') + '</button></div></div>' +
+    noticeHtml() + '</div>';
+  window.scrollTo(0, 0);
+}
+function renderDone() {
+  var o = C.done;
+  app.innerHTML = '<div class="wrap">' + headerHtml() +
+    '<div class="sheet"><div class="stamp"><span class="lbl">受付番号</span><span class="no">' + esc(o.no) + '</span></div>' +
+    '<p style="margin:0;text-align:center;font-weight:700">ご予約ありがとうございます。</p>' +
+    '<p class="hint" style="margin:0;text-align:center">この画面を保存（スクリーンショット）し、受取時に受付番号をお伝えください。</p>' +
+    '<dl class="dl"><dt>受取店舗</dt><dd>' + esc(o.storeName) + '</dd>' +
+    '<dt>受取日時</dt><dd>' + fmtDate(o.date) + '　' + esc(o.time) + '〜' + esc(o.end) + '</dd>' +
+    '<dt>お名前</dt><dd>' + esc(o.name) + ' 様</dd></dl>' +
+    linesHtml(o.items, o.total) +
+    '<div class="actions"><button class="btn ghost" data-act="again">続けて別のご予約をする</button></div></div>' +
+    noticeHtml() + '</div>';
+  window.scrollTo(0, 0);
+}
+function renderLookup() {
+  var L = C.lk, h = '<div class="wrap">' + headerHtml() + '<div class="sheet"><h2 style="margin:0;font-family:var(--display);font-size:22px">ご予約内容の確認</h2>' +
+    '<div class="fields"><label class="f">受付番号<input type="text" id="lk-no" data-lf="no" inputmode="numeric" value="' + esc(L.no) + '"></label>' +
+    '<label class="f">ご予約時の電話番号<input type="tel" id="lk-tel" data-lf="tel" inputmode="tel" value="' + esc(L.tel) + '"></label></div>' +
+    '<div class="actions"><button class="btn ghost" data-act="toForm">予約画面に戻る</button><button class="btn" data-act="lookupGo">確認する</button></div>';
+  if (L.err) h += '<div class="alert" role="alert">' + esc(L.err) + '</div>';
+  if (L.res) {
+    var o = L.res;
+    h += '<dl class="dl"><dt>状態</dt><dd>' + (o.status === 'キャンセル' ? 'キャンセル済み' : o.status === '受渡済' ? 'お受け取り済み' : 'ご予約中') + '</dd>' +
+      '<dt>受取店舗</dt><dd>' + esc(o.storeName) + '</dd><dt>受取日時</dt><dd>' + fmtDate(o.date) + '　' + esc(o.time) + '〜' + esc(o.end) + '</dd>' +
+      '<dt>お名前</dt><dd>' + esc(o.name) + ' 様</dd></dl>' + linesHtml(o.items, o.total) +
+      '<p class="hint" style="margin:0">変更・キャンセルは受取店舗へお電話ください。</p>';
+  }
+  app.innerHTML = h + '</div></div>';
+}
+
+function customerClick(b) {
+  var act = b.getAttribute('data-act'), id = b.getAttribute('data-id'), v = b.getAttribute('data-v');
+  if (act === 'store') { C.storeId = id; validSel(); C.err = ''; renderC(); }
+  else if (act === 'date') { C.date = v; validSel(); renderC(); }
+  else if (act === 'time') { C.time = v; renderC(); }
+  else if (act === 'inc' || act === 'dec') {
+    var y = window.scrollY;
+    C.qty[id] = Math.max(0, (C.qty[id] || 0) + (act === 'inc' ? 1 : -1));
+    renderC(); window.scrollTo(0, y);
+  }
+  else if (act === 'confirm') {
+    var cu = checkCustomer(C);
+    if (cu.error) {
+      C.err = cu.error; C.errField = cu.field; renderC();
+      var f = document.getElementById('f-' + cu.field);
+      if (f) { f.scrollIntoView({ block: 'center' }); f.focus(); }
+      return;
+    }
+    C.err = ''; C.errField = '';
+    C.kana = cu.value.kana; C.zip = cu.value.zip;
+    C.view = 'confirm'; renderC();
+  }
+  else if (act === 'back') { C.view = 'form'; C.err = ''; renderC(); }
+  else if (act === 'submit') {
+    C.busy = true; C.err = ''; renderC();
+    API.createOrder({ storeId: C.storeId, date: C.date, time: C.time, items: cartItems().map(function (i) { return { id: i.id, qty: i.qty }; }), name: C.name, kana: C.kana, tel: C.tel, zip: C.zip, address: C.address, note: C.note })
+      .then(function (r) {
+        C.busy = false;
+        if (r.ok) { C.done = r.order; C.view = 'done'; C.qty = {}; C.note = ''; C.time = ''; refreshData().then(renderC); return; }
+        C.err = r.error;
+        return refreshData().then(function () { C.view = C.time ? 'confirm' : 'form'; renderC(); window.scrollTo(0, 0); });
+      })
+      .catch(function (e) { C.busy = false; C.err = '送信できませんでした。通信状況をご確認のうえ、もう一度お試しください。'; renderC(); });
+  }
+  else if (act === 'again') { C.view = 'form'; C.done = null; renderC(); window.scrollTo(0, 0); }
+  else if (act === 'lookup') { C.view = 'lookup'; C.lk.res = null; C.lk.err = ''; renderC(); window.scrollTo(0, 0); }
+  else if (act === 'toForm') { C.view = C.done ? 'done' : 'form'; renderC(); }
+  else if (act === 'lookupGo') {
+    C.lk.err = ''; C.lk.res = null;
+    API.lookupOrder(C.lk.no, C.lk.tel).then(function (r) { if (r.ok) C.lk.res = r.order; else C.lk.err = r.error; renderC(); })
+      .catch(function () { C.lk.err = '確認できませんでした。時間をおいてお試しください。'; renderC(); });
+  }
+}
+
+// ================= 管理画面 =================
+var A = { pw: '', data: null, draft: null, tab: 'orders', f: { store: '', date: '', status: 'active', q: '' }, dirty: false, msg: '', err: '', busy: false };
+var TABS = [['orders', '予約一覧'], ['tally', '製造数の集計'], ['slots', '受取日時'], ['products', '商品'], ['stores', '店舗'], ['settings', '基本設定']];
+
+function startAdmin() { renderA(); }
+function adminCall(action, data) {
+  A.busy = true;
+  return API.adminApi(A.pw, action, data).then(function (r) {
+    A.busy = false;
+    if (!r.ok) { A.err = r.error; if (!A.data) A.pw = ''; renderA(); return r; }
+    A.err = '';
+    A.data = r;
+    if (!A.dirty || action === 'saveConfig') { A.draft = clone(r.config); A.dirty = false; }
+    renderA();
+    return r;
+  }).catch(function (e) { A.busy = false; A.err = '通信に失敗しました（' + e.message + '）'; renderA(); });
+}
+function renderA() {
+  if (!A.data) {
+    app.innerHTML = '<div class="wrap"><div class="login"><div class="brand">TOSIKOSI予約</div><h1 style="font-size:26px">管理画面</h1>' +
+      '<label class="f">パスワード<input type="password" id="a-pw" autocomplete="current-password"></label>' +
+      (A.err ? '<div class="alert" role="alert">' + esc(A.err) + '</div>' : '') +
+      '<button class="btn" data-act="login"' + (A.busy ? ' disabled' : '') + '>ログイン</button>' +
+      (IS_LIVE ? '' : '<p class="hint">デモのパスワードは demo です。</p>') + '</div></div>';
+    var pw = document.getElementById('a-pw');
+    if (pw) { pw.focus(); pw.addEventListener('keydown', function (e) { if (e.key === 'Enter') adminClick({ getAttribute: function () { return 'login'; } }); }); }
+    return;
+  }
+  var y = window.scrollY;
+  var h = '<div class="wrap wide"><div class="ahead"><div style="display:grid;gap:2px"><span class="brand">TOSIKOSI予約　管理</span><h1>' + titleHtml(A.draft.settings.title) + '</h1></div>' +
+    '<div class="rowbtns">' +
+    '<button class="btn sm ghost" data-act="reload">最新に更新</button></div></div>';
+  h += '<div class="tabs" role="tablist">' + TABS.map(function (t) {
+    return '<button class="tab" role="tab" data-act="tab" data-v="' + t[0] + '" aria-selected="' + (A.tab === t[0]) + '">' + t[1] + '</button>';
+  }).join('') + '</div>';
+  if (A.err) h += '<div class="alert" role="alert" style="margin:0 0 14px">' + esc(A.err) + '</div>';
+  if (A.msg) h += '<div class="okmsg" style="margin:0 0 14px">' + esc(A.msg) + '</div>';
+  h += ({ orders: aOrders, tally: aTally, slots: aSlots, products: aProducts, stores: aStores, settings: aSettings })[A.tab]();
+  h += '</div>';
+  if (A.dirty) h += saveBarHtml();
+  app.innerHTML = h;
+  window.scrollTo(0, y);
+}
+function saveBarHtml() {
+  return '<div class="savebar" id="savebar"><div class="in"><span>変更はまだ保存されていません。お客様画面には保存後に反映されます。</span>' +
+    '<button class="btn ghost sm" data-act="discard">取り消す</button><button class="btn sm" data-act="save"' + (A.busy ? ' disabled' : '') + '>' + (A.busy ? '保存中…' : '保存する') + '</button></div></div>';
+}
+function sName(id) { var s = A.data.config.stores.filter(function (x) { return x.id === id; })[0]; return s ? s.name : ''; }
+function statusPill(s) { var c = s === '受渡済' ? 'done' : s === 'キャンセル' ? 'cancel' : 'yoyaku'; return '<span class="pill ' + c + '">' + esc(s === '予約' ? '予約中' : s) + '</span>'; }
+function opt(v, label, cur) { return '<option value="' + esc(v) + '"' + (v === cur ? ' selected' : '') + '>' + esc(label) + '</option>'; }
+
+function aOrders() {
+  var os = A.data.orders.slice(), f = A.f;
+  var dates = {}; os.forEach(function (o) { dates[o.date] = 1; });
+  var list = os.filter(function (o) {
+    if (f.store && o.storeId !== f.store) return false;
+    if (f.date && o.date !== f.date) return false;
+    if (f.status === 'active' && o.status !== '予約') return false;
+    if (f.status !== 'active' && f.status !== 'all' && o.status !== f.status) return false;
+    if (f.q) { var q = toHalf(f.q).trim(); if ((o.no + o.name + o.kana + o.tel + (o.address || '')).indexOf(q) < 0) return false; }
+    return true;
+  }).sort(function (a, b) { return (a.date + a.time + a.no) < (b.date + b.time + b.no) ? -1 : 1; });
+  var live = list.filter(function (o) { return o.status !== 'キャンセル'; });
+  var h = '<div class="filters">' +
+    '<label>受取店舗<select id="fl-store" data-ff="store">' + opt('', 'すべて', f.store) + A.data.config.stores.map(function (s) { return opt(s.id, s.name, f.store); }).join('') + '</select></label>' +
+    '<label>受取日<select id="fl-date" data-ff="date">' + opt('', 'すべて', f.date) + Object.keys(dates).sort().map(function (d) { return opt(d, fmtDate(d), f.date); }).join('') + '</select></label>' +
+    '<label>状態<select id="fl-status" data-ff="status">' + opt('active', '予約中のみ', f.status) + opt('受渡済', '受渡済', f.status) + opt('キャンセル', 'キャンセル', f.status) + opt('all', 'すべて', f.status) + '</select></label>' +
+    '<label>番号・名前・電話で検索<input type="text" id="fl-q" data-ff="q" value="' + esc(f.q) + '"></label>' +
+    '<button class="btn sm ghost" data-act="search">絞り込む</button></div>';
+  h += '<div class="kpis"><div><span>件数</span><b>' + list.length + '</b></div><div><span>点数</span><b>' +
+    live.reduce(function (a, o) { return a + o.qty; }, 0) + '</b></div><div><span>金額（キャンセル除く）</span><b>' + yen(live.reduce(function (a, o) { return a + o.total; }, 0)) + '</b></div>' +
+    (IS_LIVE ? '<div style="align-self:end"><button class="btn sm ghost" data-act="csv">表示中の予約をCSVで保存</button></div>' : '') + '</div>';
+  h += '<div class="tbl-wrap cards"><table><thead><tr><th>番号</th><th>状態</th><th>受取</th><th>お客様・連絡先</th><th>ご注文</th><th class="n">金額</th><th>操作</th></tr></thead><tbody>';
+  if (!list.length) h += '<tr><td colspan="7" class="c-empty" style="color:var(--muted)">該当する予約はありません。</td></tr>';
+  list.forEach(function (o) {
+    h += '<tr' + (o.status === 'キャンセル' ? ' class="muted"' : '') + '><td class="nowrap c-no"><b>' + esc(o.no) + '</b></td><td class="c-st">' + statusPill(o.status) + '</td>' +
+      '<td class="nowrap" data-l="受取">' + esc(o.storeName) + '<br>' + fmtDate(o.date) + ' ' + esc(o.time) + '〜' + esc(o.end) + '</td>' +
+      '<td data-l="お客様">' + esc(o.name) + (o.kana ? '<br><small>' + esc(o.kana) + '</small>' : '') + '<br><small>' + esc(o.tel) + '</small>' + (o.address ? '<br><small>〒' + esc(o.zip) + ' ' + esc(o.address) + '</small>' : '') + '</td>' +
+      '<td data-l="ご注文">' + esc(summarize(o.items)) + (o.note ? '<br><small>備考：' + esc(o.note) + '</small>' : '') + '</td>' +
+      '<td class="n" data-l="金額">' + yen(o.total) + '</td><td class="c-act"><div class="rowbtns">' +
+      (o.status === '予約' ? '<button class="btn sm" data-act="status" data-id="' + esc(o.no) + '" data-v="受渡済">受渡済にする</button><button class="btn sm danger" data-act="status" data-id="' + esc(o.no) + '" data-v="キャンセル">キャンセル</button>'
+        : '<button class="btn sm ghost" data-act="status" data-id="' + esc(o.no) + '" data-v="予約">予約中に戻す</button>') +
+      '</div></td></tr>';
+  });
+  return h + '</tbody></table></div>';
+}
+function filteredOrders() {
+  var f = A.f;
+  return A.data.orders.filter(function (o) {
+    if (f.store && o.storeId !== f.store) return false;
+    if (f.date && o.date !== f.date) return false;
+    if (f.status === 'active' && o.status !== '予約') return false;
+    if (f.status !== 'active' && f.status !== 'all' && o.status !== f.status) return false;
+    if (f.q) { var q = toHalf(f.q).trim(); if ((o.no + o.name + o.kana + o.tel + (o.address || '')).indexOf(q) < 0) return false; }
+    return true;
+  }).sort(function (a, b) { return (a.date + a.time + a.no) < (b.date + b.time + b.no) ? -1 : 1; });
+}
+function downloadCsv() {
+  var head = ['受付番号', '状態', '受取店舗', '受取日', '受取時間', 'お名前', 'フリガナ', '電話番号', '郵便番号', '住所', 'ご注文内容', '点数', '合計金額', 'ご要望', '受付日時'];
+  var cell = function (v) { v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+  var rows = filteredOrders().map(function (o) {
+    return [o.no, o.status, o.storeName, o.date, o.time + '〜' + o.end, o.name, o.kana, o.tel, o.zip, o.address,
+      summarize(o.items || []), o.qty, o.total, o.note, o.createdAt].map(cell).join(',');
+  });
+  var blob = new Blob(['\ufeff' + [head.join(',')].concat(rows).join('\r\n')], { type: 'text/csv' });
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = '年越しそば予約_' + A.data.now.slice(0, 10) + '.csv';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+}
+function aTally() {
+  var cfg = A.data.config, live = A.data.orders.filter(function (o) { return o.status !== 'キャンセル'; });
+  var prods = cfg.products.slice().sort(function (a, b) { return a.sort - b.sort; });
+  var rows = {}, keys = [];
+  live.forEach(function (o) {
+    var k = o.date + '|' + o.storeId;
+    if (!rows[k]) { rows[k] = { date: o.date, storeId: o.storeId, storeName: o.storeName, n: 0, q: {}, total: 0 }; keys.push(k); }
+    rows[k].n++; rows[k].total += o.total;
+    o.items.forEach(function (i) { rows[k].q[i.id] = (rows[k].q[i.id] || 0) + i.qty; });
+  });
+  keys.sort();
+  var sum = { n: 0, q: {}, total: 0 };
+  var h = '<p class="hint" style="margin:0 0 12px">キャンセルを除いた予約（予約中＋受渡済）の合計です。仕込み・製麺の数量の目安に使えます。</p>' +
+    '<div class="tbl-wrap"><table><thead><tr><th>受取日</th><th>店舗</th><th class="n">件数</th>' +
+    prods.map(function (p) { return '<th class="n">' + esc(p.name) + '</th>'; }).join('') + '<th class="n">金額</th></tr></thead><tbody>';
+  if (!keys.length) h += '<tr><td colspan="' + (4 + prods.length) + '" style="color:var(--muted)">まだ予約はありません。</td></tr>';
+  keys.forEach(function (k) {
+    var r = rows[k];
+    sum.n += r.n; sum.total += r.total;
+    h += '<tr><td class="nowrap">' + fmtDate(r.date) + '</td><td class="nowrap">' + esc(sName(r.storeId) || r.storeName) + '</td><td class="n">' + r.n + '</td>' +
+      prods.map(function (p) { var q = r.q[p.id] || 0; sum.q[p.id] = (sum.q[p.id] || 0) + q; return '<td class="n">' + (q || '—') + '</td>'; }).join('') +
+      '<td class="n">' + yen(r.total) + '</td></tr>';
+  });
+  if (keys.length) {
+    h += '<tr><td colspan="2"><b>合計</b></td><td class="n"><b>' + sum.n + '</b></td>' + prods.map(function (p) { return '<td class="n"><b>' + (sum.q[p.id] || 0) + '</b></td>'; }).join('') +
+      '<td class="n"><b>' + yen(sum.total) + '</b></td></tr>';
+  }
+  h += '</tbody></table></div>';
+  // 時間帯別（店舗×日）
+  h += '<div class="group" style="margin-top:22px"><h3>時間帯ごとの予約件数</h3>';
+  var cells = {};
+  live.forEach(function (o) { var k = o.storeId + '|' + o.date; cells[k] = cells[k] || {}; cells[k][o.time] = (cells[k][o.time] || 0) + 1; });
+  var ck = Object.keys(cells).sort(function (a, b) { return a.split('|')[1] + a < b.split('|')[1] + b ? -1 : 1; });
+  if (!ck.length) h += '<p class="hint">まだ予約はありません。</p>';
+  ck.forEach(function (k) {
+    var p = k.split('|'), times = Object.keys(cells[k]).sort();
+    h += '<div class="tbl-wrap"><table><thead><tr><th>' + fmtDate(p[1]) + '　' + esc(sName(p[0])) + '</th>' + times.map(function (t) { return '<th class="n">' + t + '</th>'; }).join('') + '</tr></thead>' +
+      '<tbody><tr><td>件数</td>' + times.map(function (t) { return '<td class="n">' + cells[k][t] + '</td>'; }).join('') + '</tr></tbody></table></div>';
+  });
+  return h + '</div>';
+}
+function aSlots() {
+  var d = A.draft, h = '';
+  var bs = A.bulk || { store: (d.stores[0] || {}).id || '', from: '2026-12-27', to: '2026-12-30', start: '11:00', end: '15:00', cap: 6 };
+  A.bulk = bs;
+  h += '<div class="panel" style="margin-bottom:22px"><h3>まとめて追加</h3><div class="bulk">' +
+    '<label>店舗<select id="b-store" data-bk="store">' + d.stores.map(function (s) { return opt(s.id, s.name, bs.store); }).join('') + '</select></label>' +
+    '<label>開始日<input type="date" id="b-from" data-bk="from" value="' + esc(bs.from) + '"></label>' +
+    '<label>終了日<input type="date" id="b-to" data-bk="to" value="' + esc(bs.to) + '"></label>' +
+    '<label>受付開始<input type="time" id="b-start" data-bk="start" step="600" value="' + esc(bs.start) + '"></label>' +
+    '<label>受付終了<input type="time" id="b-end" data-bk="end" step="600" value="' + esc(bs.end) + '"></label>' +
+    '<label>' + esc(d.settings.interval || 30) + '分あたり上限<input type="number" id="b-cap" data-bk="cap" min="0" value="' + esc(bs.cap) + '"></label>' +
+    '<button class="btn sm" data-act="bulkAdd">追加する</button></div>' +
+    '<p class="hint">「上限」は' + esc(d.settings.interval || 30) + '分ごとの区切りに入れる予約件数です。0にすると無制限になります。</p></div>';
+  d.stores.forEach(function (s) {
+    var rows = d.slots.map(function (x, i) { return { x: x, i: i }; }).filter(function (r) { return r.x.storeId === s.id; })
+      .sort(function (a, b) { return (a.x.date + a.x.start) < (b.x.date + b.x.start) ? -1 : 1; });
+    h += '<div class="group"><h3>' + esc(s.name) + (s.active ? '' : '（受付停止中）') + '</h3><div class="tbl-wrap"><table><thead><tr><th>日付</th><th>受付開始</th><th>受付終了</th><th class="n">' +
+      esc(d.settings.interval || 30) + '分あたり上限</th><th></th></tr></thead><tbody>';
+    if (!rows.length) h += '<tr><td colspan="5" style="color:var(--muted)">受取日時が登録されていません。</td></tr>';
+    rows.forEach(function (r) {
+      h += '<tr><td><input type="date" id="sl-d-' + r.i + '" data-t="slots" data-i="' + r.i + '" data-k="date" value="' + esc(r.x.date) + '"> <small>' + fmtDate(r.x.date).replace(/^.*（/, '（') + '</small></td>' +
+        '<td><input type="time" id="sl-s-' + r.i + '" data-t="slots" data-i="' + r.i + '" data-k="start" step="600" value="' + esc(r.x.start) + '"></td>' +
+        '<td><input type="time" id="sl-e-' + r.i + '" data-t="slots" data-i="' + r.i + '" data-k="end" step="600" value="' + esc(r.x.end) + '"></td>' +
+        '<td class="n"><input type="number" id="sl-c-' + r.i + '" min="0" data-t="slots" data-i="' + r.i + '" data-k="cap" data-num="1" value="' + esc(r.x.cap) + '"></td>' +
+        '<td><button class="btn sm danger" data-act="del" data-t="slots" data-i="' + r.i + '">削除</button></td></tr>';
+    });
+    h += '</tbody></table></div><div><button class="btn sm ghost" data-act="addSlot" data-id="' + esc(s.id) + '">1日追加</button></div></div>';
+  });
+  return h;
+}
+function aProducts() {
+  var d = A.draft, sold = {};
+  A.data.orders.forEach(function (o) { if (o.status !== 'キャンセル') o.items.forEach(function (i) { sold[i.id] = (sold[i.id] || 0) + i.qty; }); });
+  var h = '<div class="tbl-wrap"><table><thead><tr><th>受付</th><th>商品名</th><th>説明</th><th class="n">通常価格</th><th class="n">早期価格</th><th class="n">総数上限</th><th class="n">予約済み</th><th class="n">並び順</th><th></th></tr></thead><tbody>';
+  d.products.forEach(function (p, i) {
+    h += '<tr><td><input type="checkbox" id="pr-a-' + i + '" data-t="products" data-i="' + i + '" data-k="active"' + (p.active ? ' checked' : '') + ' aria-label="受付する"></td>' +
+      '<td><input type="text" id="pr-n-' + i + '" data-t="products" data-i="' + i + '" data-k="name" value="' + esc(p.name) + '" style="min-width:200px"></td>' +
+      '<td><input type="text" id="pr-d-' + i + '" data-t="products" data-i="' + i + '" data-k="desc" value="' + esc(p.desc) + '" style="min-width:160px"></td>' +
+      '<td class="n"><input type="number" id="pr-p-' + i + '" min="0" data-t="products" data-i="' + i + '" data-k="price" data-num="1" value="' + esc(p.price) + '"></td>' +
+      '<td class="n"><input type="number" id="pr-e-' + i + '" min="0" data-t="products" data-i="' + i + '" data-k="priceEarly" data-num="1" value="' + esc(p.priceEarly || 0) + '"></td>' +
+      '<td class="n"><input type="number" id="pr-l-' + i + '" min="0" data-t="products" data-i="' + i + '" data-k="limit" data-num="1" value="' + esc(p.limit) + '"></td>' +
+      '<td class="n">' + (sold[p.id] || 0) + '</td>' +
+      '<td class="n"><input type="number" id="pr-s-' + i + '" data-t="products" data-i="' + i + '" data-k="sort" data-num="1" value="' + esc(p.sort) + '" style="width:70px"></td>' +
+      '<td><button class="btn sm danger" data-act="del" data-t="products" data-i="' + i + '">削除</button></td></tr>';
+  });
+  h += '</tbody></table></div><div style="margin-top:10px"><button class="btn sm ghost" data-act="addProduct">商品を追加</button></div>' +
+    '<p class="hint">総数上限は全店舗合計の受付数です（0で無制限）。上限に達するとお客様画面で「完売」になります。早期価格を入れた商品は、基本設定の「早期ご予約価格の期限」までその価格で受け付け、期限後は自動で通常価格になります（0なら常に通常価格）。予約が入った商品は削除せず「受付」のチェックを外してください。</p>';
+  return h;
+}
+function aStores() {
+  var d = A.draft;
+  var h = '<div class="tbl-wrap"><table><thead><tr><th>受付</th><th>店舗名</th><th>住所</th><th>電話番号</th><th></th></tr></thead><tbody>';
+  d.stores.forEach(function (s, i) {
+    h += '<tr><td><input type="checkbox" id="st-a-' + i + '" data-t="stores" data-i="' + i + '" data-k="active"' + (s.active ? ' checked' : '') + ' aria-label="受付する"></td>' +
+      '<td><input type="text" id="st-n-' + i + '" data-t="stores" data-i="' + i + '" data-k="name" value="' + esc(s.name) + '" style="min-width:140px"></td>' +
+      '<td><input type="text" id="st-ad-' + i + '" data-t="stores" data-i="' + i + '" data-k="address" value="' + esc(s.address) + '" style="min-width:220px"></td>' +
+      '<td><input type="text" id="st-t-' + i + '" data-t="stores" data-i="' + i + '" data-k="tel" value="' + esc(s.tel) + '" style="min-width:130px"></td>' +
+      '<td><button class="btn sm danger" data-act="del" data-t="stores" data-i="' + i + '">削除</button></td></tr>';
+  });
+  return h + '</tbody></table></div><div style="margin-top:10px"><button class="btn sm ghost" data-act="addStore">店舗を追加</button></div>' +
+    '<p class="hint">店舗を削除すると、その店舗の受取日時も一緒に消えます。一時的に止めたいときは「受付」のチェックを外してください。</p>';
+}
+function aSettings() {
+  var s = A.draft.settings, h = '<div class="panel"><div class="fields">';
+  SETTING_DEFS.forEach(function (d) {
+    var k = d[0], v = s[k] == null ? '' : s[k];
+    if (k === 'notice' || k === 'lead' || k === 'privacy') h += '<label class="f full">' + esc(d[1]) + '<textarea id="se-' + k + '" data-t="settings" data-k="' + k + '">' + esc(v) + '</textarea></label>';
+    else if (k === 'openAt' || k === 'closeAt' || k === 'earlyUntil') h += '<label class="f">' + esc(d[1]) + '<input type="datetime-local" id="se-' + k + '" data-t="settings" data-k="' + k + '" value="' + esc(normStamp(v).replace(' ', 'T')) + '"></label>';
+    else if (k === 'title') h += '<label class="f full">' + esc(d[1]) + '<input type="text" id="se-' + k + '" data-t="settings" data-k="' + k + '" value="' + esc(v) + '"></label>';
+    else h += '<label class="f">' + esc(d[1]) + '<input type="number" min="0" id="se-' + k + '" data-t="settings" data-k="' + k + '" value="' + esc(v) + '"></label>';
+  });
+  h += '</div></div><p class="hint">受取時間の区切りを変えると、受取日時の「上限件数」もその区切りごとの件数になります。受付中に変えるとすでに入った予約の時間とずれるため、受付開始前に決めておいてください。</p>';
+  h += IS_LIVE ? '<div class="panel" style="margin-top:22px"><h3>管理パスワードの変更</h3><div class="fields">' +
+      '<label class="f">新しいパスワード（6文字以上）<input type="password" id="pw-new1" autocomplete="new-password"></label>' +
+      '<label class="f">もう一度入力<input type="password" id="pw-new2" autocomplete="new-password"></label></div>' +
+      '<div><button class="btn sm" data-act="changePw">パスワードを変更する</button></div></div>'
+    : '<p class="hint">デモの内容はこのブラウザ内だけに保存されています。<button class="link" data-act="resetDemo">デモを最初の状態に戻す</button></p>';
+  return h;
+}
+function markDirty() {
+  if (A.dirty) return;
+  A.dirty = true; A.msg = '';
+  // 入力中のフォーカスを保つため、画面は作り直さず保存バーだけ出す
+  if (!document.getElementById('savebar')) app.insertAdjacentHTML('beforeend', saveBarHtml());
+}
+function validateDraft() {
+  var d = A.draft;
+  for (var i = 0; i < d.slots.length; i++) {
+    var s = d.slots[i];
+    if (!s.date || !s.start || !s.end) return '受取日時に、日付か時刻が空の行があります（' + sName(s.storeId) + '）。';
+    if (s.start >= s.end) return '受取日時で、受付終了が開始より前の行があります（' + sName(s.storeId) + ' ' + fmtDate(s.date) + '）。';
+  }
+  for (var j = 0; j < d.products.length; j++) if (!String(d.products[j].name).trim()) return '商品名が空の行があります。';
+  for (var k = 0; k < d.stores.length; k++) if (!String(d.stores[k].name).trim()) return '店舗名が空の行があります。';
+  return '';
+}
+function adminClick(b) {
+  var act = b.getAttribute('data-act'), d = A.draft;
+  if (act === 'login') { var el = document.getElementById('a-pw'); A.pw = el ? el.value : ''; A.err = ''; renderA(); adminCall('load'); }
+  else if (act === 'reload') { A.msg = ''; adminCall('load'); }
+  else if (act === 'tab') { A.tab = b.getAttribute('data-v'); A.msg = ''; renderA(); window.scrollTo(0, 0); }
+  else if (act === 'search') { renderA(); }
+  else if (act === 'status') {
+    var no = b.getAttribute('data-id'), st = b.getAttribute('data-v');
+    adminCall('setStatus', { no: no, status: st }).then(function (r) { if (r && r.ok) { A.msg = '受付番号 ' + no + ' を「' + (st === '予約' ? '予約中' : st) + '」にしました。'; renderA(); } });
+  }
+  else if (act === 'save') {
+    var e = validateDraft();
+    if (e) { A.err = e; renderA(); return; }
+    adminCall('saveConfig', d).then(function (r) { if (r && r.ok) { A.msg = '保存しました。お客様画面に反映されています。'; renderA(); } });
+  }
+  else if (act === 'discard') { A.draft = clone(A.data.config); A.dirty = false; A.err = ''; renderA(); }
+  else if (act === 'del') {
+    var t = b.getAttribute('data-t'), i = +b.getAttribute('data-i');
+    if (t === 'stores') { var sid = d.stores[i].id; d.slots = d.slots.filter(function (x) { return x.storeId !== sid; }); }
+    d[t].splice(i, 1); A.dirty = true; renderA();
+  }
+  else if (act === 'addSlot') {
+    var sid2 = b.getAttribute('data-id');
+    var last = d.slots.filter(function (x) { return x.storeId === sid2; }).sort(function (a, c) { return a.date < c.date ? -1 : 1; }).pop();
+    d.slots.push({ id: uid('T'), storeId: sid2, date: last ? stampAdd(last.date + ' 00:00', 1440).slice(0, 10) : '2026-12-31', start: last ? last.start : '11:00', end: last ? last.end : '15:00', cap: last ? last.cap : 0 });
+    A.dirty = true; renderA();
+  }
+  else if (act === 'bulkAdd') {
+    var bs = A.bulk;
+    if (!bs.store || !normDate(bs.from) || !normDate(bs.to) || !bs.start || !bs.end) { A.err = 'まとめて追加：店舗・日付・時刻をすべて入れてください。'; renderA(); return; }
+    if (bs.start >= bs.end) { A.err = 'まとめて追加：受付終了は受付開始より後にしてください。'; renderA(); return; }
+    var cur = normDate(bs.from), to = normDate(bs.to), n = 0;
+    while (cur <= to && n < 62) {
+      d.slots.push({ id: uid('T'), storeId: bs.store, date: cur, start: bs.start, end: bs.end, cap: Number(bs.cap) || 0 });
+      cur = stampAdd(cur + ' 00:00', 1440).slice(0, 10); n++;
+    }
+    A.err = ''; A.dirty = true; renderA();
+  }
+  else if (act === 'addProduct') {
+    var maxSort = d.products.reduce(function (a, p) { return Math.max(a, Number(p.sort) || 0); }, 0);
+    d.products.push({ id: uid('P'), name: '', price: 0, priceEarly: 0, desc: '', limit: 0, sort: maxSort + 1, active: true }); A.dirty = true; renderA();
+  }
+  else if (act === 'addStore') { d.stores.push({ id: uid('S'), name: '', address: '', tel: '', active: true }); A.dirty = true; renderA(); }
+  else if (act === 'csv') { downloadCsv(); }
+  else if (act === 'changePw') {
+    var n1 = (document.getElementById('pw-new1') || {}).value || '', n2 = (document.getElementById('pw-new2') || {}).value || '';
+    if (n1.length < 6) { A.err = '新しいパスワードは6文字以上にしてください。'; A.msg = ''; renderA(); return; }
+    if (n1 !== n2) { A.err = '確認用のパスワードが一致しません。'; A.msg = ''; renderA(); return; }
+    A.busy = true;
+    API.adminApi(A.pw, 'changePassword', { newPassword: n1 }).then(function (r) {
+      A.busy = false;
+      if (r.ok) { A.pw = n1; A.err = ''; A.msg = 'パスワードを変更しました。次回から新しいパスワードでログインしてください。'; }
+      else { A.err = r.error; A.msg = ''; }
+      renderA();
+    }).catch(function () { A.busy = false; A.err = '通信に失敗しました。'; renderA(); });
+  }
+  else if (act === 'resetDemo') { Mock.reset(); A.dirty = false; A.msg = 'デモを最初の状態に戻しました。'; adminCall('load'); }
+}
+function adminInput(el) {
+  if (el.hasAttribute('data-ff')) {
+    A.f[el.getAttribute('data-ff')] = el.value;
+    if (el.tagName === 'SELECT') renderA();
+    return;
+  }
+  if (el.hasAttribute('data-bk')) { A.bulk[el.getAttribute('data-bk')] = el.value; return; }
+  var t = el.getAttribute('data-t'), k = el.getAttribute('data-k');
+  if (!t) return;
+  var v = el.type === 'checkbox' ? el.checked : el.value;
+  if (el.hasAttribute('data-num')) v = Number(v) || 0;
+  if (t === 'settings') { if (k === 'openAt' || k === 'closeAt' || k === 'earlyUntil') v = normStamp(v); A.draft.settings[k] = v; }
+  else A.draft[t][+el.getAttribute('data-i')][k] = v;
+  markDirty();
+}
+
+// ================= 起動 =================
+var MODE = 'customer';
+app.addEventListener('click', function (e) {
+  var b = e.target.closest('[data-act]');
+  if (!b || b.disabled) return;
+  if (MODE === 'admin') adminClick(b); else customerClick(b);
+});
+app.addEventListener('input', function (e) {
+  var el = e.target;
+  if (MODE === 'admin') { if (el.type !== 'checkbox' && el.tagName !== 'SELECT') adminInput(el); return; }
+  if (el.hasAttribute('data-f')) C[el.getAttribute('data-f')] = el.value;
+  if (el.hasAttribute('data-lf')) C.lk[el.getAttribute('data-lf')] = el.value;
+});
+app.addEventListener('change', function (e) {
+  if (MODE !== 'admin') return;
+  var el = e.target;
+  if (el.type === 'checkbox' || el.tagName === 'SELECT') adminInput(el);
+});
+app.addEventListener('keydown', function (e) {
+  if (MODE === 'admin' && e.key === 'Enter' && e.target.id === 'fl-q') renderA();
+});
+
+function boot(mode) {
+  MODE = mode;
+  if (mode === 'admin') startAdmin(); else startCustomer();
+}
+if (IS_LIVE) {
+  boot(/[?&]page=admin\b/.test(location.search) || location.hash === '#admin' ? 'admin' : 'customer');
+} else {
+  var demo = document.getElementById('demo');
+  demo.hidden = false;
+  var drawDemo = function () {
+    var adm = location.hash === '#admin';
+    demo.innerHTML = '<span><strong>デモ表示</strong>　入力はこのブラウザ内だけに保存されます（実際の受付はしません）</span><span class="sp"></span>' +
+      '<a class="btn sm ' + (adm ? 'ghost' : '') + '" href="#order">お客様画面</a><a class="btn sm ' + (adm ? '' : 'ghost') + '" href="#admin">管理画面</a>';
+  };
+  var route = function () { drawDemo(); boot(location.hash === '#admin' ? 'admin' : 'customer'); window.scrollTo(0, 0); };
+  window.addEventListener('hashchange', route);
+  route();
+}
+</script>
+
+</body>
+</html>
