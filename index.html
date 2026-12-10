@@ -271,7 +271,7 @@ var SETTING_DEFS = [
   ['maxQty', '1回の予約の最大点数', '20'],
   ['earlyUntil', '早期ご予約価格の期限（この日時まで早期価格。空欄なら早期価格なし）', '2026-12-25 23:59'],
   ['notifyEmail', '予約が入ったときのお知らせメールの宛先（空欄なら送らない）', ''],
-  ['privacy', '個人情報の取り扱い（入力欄の下に表示）', 'ご入力いただいたお名前・ご住所・お電話番号は、ご予約の受付、ご連絡、商品のお渡しのためにのみ使用します。']
+  ['privacy', '個人情報の取り扱い（入力欄の下に表示）', 'ご入力いただいたお名前・お電話番号は、ご予約の受付、ご連絡、商品のお渡しのためにのみ使用します。']
 ];
 
 function pad2(n) { return ('0' + n).slice(-2); }
@@ -366,24 +366,19 @@ function buildAvailability(cfg, orders, now) {
 function toKatakana(s) {
   return String(s || '').replace(/[\u3041-\u3096]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) + 0x60); });
 }
-// お客様情報のチェック（すべて必須）。エラーがなければ整えた値を返す
+// お客様情報のチェック（お名前・フリガナ・電話番号は必須。ご紹介者・ご要望は任意）。エラーがなければ整えた値を返す
 function checkCustomer(p) {
   var name = String(p.name || '').trim();
   var kana = toKatakana(String(p.kana || '').trim()).replace(/\s+/g, ' ');
   var tel = toHalf(p.tel).replace(/[^\d]/g, '');
-  var zip = toHalf(p.zip).replace(/[^\d]/g, '');
-  var address = toHalf(String(p.address || '').trim());
   var note = String(p.note || '').trim();
   var referrer = String(p.referrer || '').trim();
   if (!name) return { error: 'お名前を入れてください。', field: 'name' };
   if (!kana) return { error: 'フリガナを入れてください。', field: 'kana' };
   if (!/^[\u30A0-\u30FF\s　ー]+$/.test(kana)) return { error: 'フリガナはカタカナで入れてください。', field: 'kana' };
   if (tel.length < 10 || tel.length > 11) return { error: '電話番号を10〜11桁で入れてください。', field: 'tel' };
-  if (zip.length !== 7) return { error: '郵便番号を7桁で入れてください。', field: 'zip' };
-  if (address.length < 4) return { error: 'ご住所を入れてください。', field: 'address' };
-  if (!note) return { error: 'ご要望欄を入れてください（特にない場合は「なし」とご記入ください）。', field: 'note' };
-  return { value: { name: name.slice(0, 50), kana: kana.slice(0, 50), tel: tel, zip: zip.slice(0, 3) + '-' + zip.slice(3),
-    address: address.slice(0, 120), note: note.slice(0, 300), referrer: referrer.slice(0, 50) } };
+  return { value: { name: name.slice(0, 50), kana: kana.slice(0, 50), tel: tel, zip: '', address: '',
+    note: note.slice(0, 300), referrer: referrer.slice(0, 50) } };
 }
 function isEarly(cfg, now) {
   var u = normStamp(cfg.settings.earlyUntil);
@@ -483,7 +478,7 @@ var Mock = (function () {
     ];
     var it = function (id, q) { var p = products.filter(function (x) { return x.id === id; })[0]; return { id: id, name: p.name, price: p.priceEarly || p.price, qty: q }; };
     var mk = function (no, st, sid, sname, d, t, e, nm, items) {
-      var o = { no: no, createdAt: '2026-10-27 12:00', status: st, storeId: sid, storeName: sname, date: d, time: t, end: e, name: nm, kana: '', tel: '09000000000', zip: '000-0000', address: '例）〇〇市〇〇町1-2-3', note: 'なし', items: items, updatedAt: '2026-10-27 12:00' };
+      var o = { no: no, createdAt: '2026-10-27 12:00', status: st, storeId: sid, storeName: sname, date: d, time: t, end: e, name: nm, kana: '', tel: '09000000000', zip: '', address: '', note: '', items: items, updatedAt: '2026-10-27 12:00' };
       o.qty = items.reduce(function (a, i) { return a + i.qty; }, 0); o.total = items.reduce(function (a, i) { return a + i.qty * i.price; }, 0); o.summary = summarize(items);
       return o;
     };
@@ -700,7 +695,7 @@ function renderC() {
   var fld = function (k, label, attrs, full, optional) {
     var bad = C.errField === k ? ' aria-invalid="true"' : '';
     var input = k === 'note'
-      ? '<textarea id="f-note" data-f="note" required' + bad + ' placeholder="特にない場合は「なし」とご記入ください">' + esc(C.note) + '</textarea>'
+      ? '<textarea id="f-note" data-f="note"' + bad + ' placeholder="例）薬味は多めでお願いします">' + esc(C.note) + '</textarea>'
       : '<input id="f-' + k + '" data-f="' + k + '"' + (optional ? '' : ' required') + bad + ' ' + attrs + ' value="' + esc(C[k]) + '">';
     return '<label class="f' + (full ? ' full' : '') + '"><span class="lb">' + label +
       (optional ? '<span class="opt-tag">任意</span>' : '<span class="req">必須</span>') + '</span>' + input + '</label>';
@@ -710,10 +705,8 @@ function renderC() {
     fld('name', 'お名前', 'type="text" autocomplete="name" placeholder="一休 太郎"') +
     fld('kana', 'フリガナ', 'type="text" placeholder="イッキュウ タロウ"') +
     fld('tel', '電話番号', 'type="tel" autocomplete="tel" inputmode="tel" placeholder="09012345678"') +
-    fld('zip', '郵便番号', 'type="text" autocomplete="postal-code" inputmode="numeric" placeholder="0530000"') +
-    fld('address', 'ご住所', 'type="text" autocomplete="street-address" placeholder="〇〇市〇〇町1丁目2-3"', true) +
     fld('referrer', 'ご紹介者のお名前', 'type="text" placeholder="ご紹介でお知りになった方はご記入ください"', true, true) +
-    fld('note', 'ご要望', '', true) +
+    fld('note', 'ご要望', '', true, true) +
     '</div>' + (d.settings.privacy ? '<p class="hint">' + esc(d.settings.privacy) + '</p>' : '') + '</div></section>';
 
   h += noticeHtml() + footHtml() + '</div>';
@@ -748,9 +741,8 @@ function renderConfirm() {
     '<dt>受取日時</dt><dd>' + fmtDate(C.date) + '　' + (w ? w.time + '〜' + w.end : '') + '</dd>' +
     '<dt>お名前</dt><dd>' + esc(C.name) + (C.kana ? '（' + esc(C.kana) + '）' : '') + '</dd>' +
     '<dt>電話番号</dt><dd>' + esc(C.tel) + '</dd>' +
-    '<dt>ご住所</dt><dd>〒' + esc(C.zip) + '<br>' + esc(C.address) + '</dd>' +
     (C.referrer.trim() ? '<dt>ご紹介者</dt><dd>' + esc(C.referrer) + ' 様</dd>' : '') +
-    '<dt>ご要望</dt><dd>' + esc(C.note) + '</dd></dl>' +
+    (C.note.trim() ? '<dt>ご要望</dt><dd>' + esc(C.note) + '</dd>' : '') + '</dl>' +
     linesHtml(cartItems(), tt.total) +
     '<p class="hint" style="margin:0">お支払いは受取時に店頭で現金でお願いいたします。</p>' +
     '<div class="actions"><button class="btn ghost" data-act="back"' + (C.busy ? ' disabled' : '') + '>修正する</button>' +
@@ -807,13 +799,13 @@ function customerClick(b) {
       return;
     }
     C.err = ''; C.errField = '';
-    C.kana = cu.value.kana; C.zip = cu.value.zip;
+    C.kana = cu.value.kana;
     C.view = 'confirm'; renderC();
   }
   else if (act === 'back') { C.view = 'form'; C.err = ''; renderC(); }
   else if (act === 'submit') {
     C.busy = true; C.err = ''; renderC();
-    API.createOrder({ storeId: C.storeId, date: C.date, time: C.time, items: cartItems().map(function (i) { return { id: i.id, qty: i.qty }; }), name: C.name, kana: C.kana, tel: C.tel, zip: C.zip, address: C.address, note: C.note, referrer: C.referrer })
+    API.createOrder({ storeId: C.storeId, date: C.date, time: C.time, items: cartItems().map(function (i) { return { id: i.id, qty: i.qty }; }), name: C.name, kana: C.kana, tel: C.tel, note: C.note, referrer: C.referrer })
       .then(function (r) {
         C.busy = false;
         if (r.ok) { C.done = r.order; C.view = 'done'; C.qty = {}; C.note = ''; C.time = ''; refreshData().then(renderC); return; }
@@ -930,10 +922,10 @@ function filteredOrders() {
   }).sort(function (a, b) { return (a.date + a.time + a.no) < (b.date + b.time + b.no) ? -1 : 1; });
 }
 function downloadCsv() {
-  var head = ['受付番号', '状態', '受取店舗', '受取日', '受取時間', 'お名前', 'フリガナ', '電話番号', '郵便番号', '住所', 'ご注文内容', '点数', '合計金額', 'ご紹介者', 'ご要望', '受付日時'];
+  var head = ['受付番号', '状態', '受取店舗', '受取日', '受取時間', 'お名前', 'フリガナ', '電話番号', 'ご注文内容', '点数', '合計金額', 'ご紹介者', 'ご要望', '受付日時'];
   var cell = function (v) { v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
   var rows = filteredOrders().map(function (o) {
-    return [o.no, o.status, o.storeName, o.date, o.time + '〜' + o.end, o.name, o.kana, o.tel, o.zip, o.address,
+    return [o.no, o.status, o.storeName, o.date, o.time + '〜' + o.end, o.name, o.kana, o.tel,
       summarize(o.items || []), o.qty, o.total, o.referrer || '', o.note, o.createdAt].map(cell).join(',');
   });
   var blob = new Blob(['\ufeff' + [head.join(',')].concat(rows).join('\r\n')], { type: 'text/csv' });
