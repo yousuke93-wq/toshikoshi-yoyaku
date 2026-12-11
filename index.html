@@ -92,6 +92,7 @@ h1 { font-family: var(--display); font-weight: 800; font-size: clamp(30px, 7vw, 
 .opt .s { font-size: 13px; color: var(--muted); }
 .opt[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
 .opt[aria-pressed="true"] .s { color: inherit; opacity: .85; }
+#f-source[aria-invalid="true"] .opt { border-color: var(--shu); }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip {
   border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 8px 12px; min-width: 96px;
@@ -122,11 +123,11 @@ h1 { font-family: var(--display); font-weight: 800; font-size: clamp(30px, 7vw, 
 .stepper output { text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
 
 .fields { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); }
-label.f { display: grid; gap: 4px; font-size: 14px; font-weight: 500; min-width: 0; }
-label.f .lb { display: flex; align-items: baseline; gap: 8px; }
-label.f .req { color: var(--shu); font-size: 12px; font-weight: 700; }
+label.f, div.f { display: grid; gap: 4px; font-size: 14px; font-weight: 500; min-width: 0; }
+label.f .lb, div.f .lb { display: flex; align-items: baseline; gap: 8px; }
+label.f .req, div.f .req { color: var(--shu); font-size: 12px; font-weight: 700; }
 label.f .opt-tag { color: var(--muted); font-size: 12px; font-weight: 500; }
-label.f.full { grid-column: 1 / -1; }
+label.f.full, div.f.full { grid-column: 1 / -1; }
 input[type=text], input[type=tel], input[type=password], input[type=number], input[type=date], input[type=time], input[type=datetime-local], select, textarea {
   width: 100%; min-width: 0; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; background: var(--surface);
 }
@@ -382,6 +383,8 @@ function buildAvailability(cfg, orders, now) {
     });
   return { windows: windows, products: products, sold: sold, used: used };
 }
+// このページを知ったきっかけ（どちらか必ず選ぶ）
+var SOURCES = ['ご紹介', '一休からのご案内'];
 function toKatakana(s) {
   return String(s || '').replace(/[\u3041-\u3096]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) + 0x60); });
 }
@@ -400,14 +403,17 @@ function checkCustomer(p, cfg) {
   var zip = toHalf(p.zip).replace(/[^\d]/g, '');
   var note = String(p.note || '').trim();
   var referrer = String(p.referrer || '').trim();
+  var source = String(p.source || '').trim();
   if (!name) return { error: 'お名前を入れてください。', field: 'name' };
   if (!kana) return { error: 'フリガナを入れてください。', field: 'kana' };
   if (!/^[\u30A0-\u30FF\s　ー]+$/.test(kana)) return { error: 'フリガナはカタカナで入れてください。', field: 'kana' };
   if (tel.length < 10 || tel.length > 11) return { error: '電話番号を10〜11桁で入れてください。', field: 'tel' };
   if (zip.length !== 7) return { error: '郵便番号を7桁で入れてください。', field: 'zip' };
   if (cfg && !zipAllowed(cfg, zip)) return { error: cfg.settings.zipNgMessage || 'この郵便番号の地域はご予約をお受けしておりません。', field: 'zip' };
+  if (SOURCES.indexOf(source) < 0) return { error: 'このページを知ったきっかけを選んでください。', field: 'source' };
+  if (source !== 'ご紹介') referrer = '';
   return { value: { name: name.slice(0, 50), kana: kana.slice(0, 50), tel: tel, zip: zip.slice(0, 3) + '-' + zip.slice(3), address: '',
-    note: note.slice(0, 300), referrer: referrer.slice(0, 50) } };
+    note: note.slice(0, 300), referrer: referrer.slice(0, 50), source: source } };
 }
 function isEarly(cfg, now) {
   var u = normStamp(cfg.settings.earlyUntil);
@@ -449,7 +455,7 @@ function checkOrder(cfg, orders, now, p) {
   var c = cu.value;
   return { order: {
     storeId: store.id, storeName: store.name, date: p.date, time: p.time, end: w.end,
-    name: c.name, kana: c.kana, tel: c.tel, zip: c.zip, address: c.address, note: c.note, referrer: c.referrer,
+    name: c.name, kana: c.kana, tel: c.tel, zip: c.zip, address: c.address, note: c.note, referrer: c.referrer, source: c.source,
     items: items, qty: qty, total: total
   } };
 }
@@ -582,7 +588,7 @@ var API = IS_LIVE ? {
 } : Mock;
 
 // ================= お客様画面 =================
-var C = { data: null, storeId: '', date: '', time: '', qty: {}, name: '', kana: '', tel: '', zip: '', address: '', note: '', referrer: '', view: 'form', errField: '', err: '', busy: false, done: null, lk: { tel: '', kana: '', res: null, err: '' } };
+var C = { data: null, storeId: '', date: '', time: '', qty: {}, name: '', kana: '', tel: '', zip: '', address: '', note: '', referrer: '', source: '', view: 'form', errField: '', err: '', busy: false, done: null, lk: { tel: '', kana: '', res: null, err: '' } };
 // フリガナの照合用（ひらがな→カタカナ、空白を除く）
 function kanaKey(s) { return toKatakana(String(s || '')).replace(/[\s　]+/g, ''); }
 
@@ -764,7 +770,14 @@ function renderC() {
     fld('tel', '電話番号', 'type="tel" autocomplete="tel" inputmode="tel" placeholder="09012345678"') +
     fld('zip', '郵便番号', 'type="text" autocomplete="postal-code" inputmode="numeric" maxlength="8" placeholder="0530000"') +
     '<p class="zipmsg" id="zipmsg" role="status"' + (zipMsg() ? '' : ' hidden') + '>' + esc(zipMsg()) + '</p>' +
-    fld('referrer', 'ご紹介者のお名前', 'type="text" placeholder="ご紹介でお知りになった方はご記入ください"', true, true) +
+    '<div class="f full"><span class="lb">このページを知ったきっかけ<span class="req">必須</span></span>' +
+    '<div class="opts" id="f-source" tabindex="-1" role="group" aria-label="このページを知ったきっかけ"' + (C.errField === 'source' ? ' aria-invalid="true"' : '') + '>' +
+    SOURCES.map(function (v) {
+      return '<button type="button" class="opt" data-act="src" data-v="' + esc(v) + '" aria-pressed="' + (C.source === v) + '"><span class="t">' +
+        (v === 'ご紹介' ? 'ご紹介で知った' : '一休からのご案内で知った') + '</span><span class="s">' +
+        (v === 'ご紹介' ? 'ご家族・お知り合いから聞いた' : 'LINEや店頭・昨年のご注文など') + '</span></button>';
+    }).join('') + '</div></div>' +
+    (C.source === 'ご紹介' ? fld('referrer', 'ご紹介者のお名前', 'type="text" placeholder="一休 花子"', true, true) : '') +
     fld('note', 'ご要望', '', true, true) +
     '</div>' + (d.settings.privacy ? '<p class="hint">' + esc(d.settings.privacy) + '</p>' : '') + '</div></section>';
 
@@ -801,7 +814,7 @@ function renderConfirm() {
     '<dt>お名前</dt><dd>' + esc(C.name) + (C.kana ? '（' + esc(C.kana) + '）' : '') + '</dd>' +
     '<dt>電話番号</dt><dd>' + esc(C.tel) + '</dd>' +
     '<dt>郵便番号</dt><dd>〒' + esc(C.zip) + '</dd>' +
-    (C.referrer.trim() ? '<dt>ご紹介者</dt><dd>' + esc(C.referrer) + ' 様</dd>' : '') +
+    '<dt>きっかけ</dt><dd>' + esc(C.source === 'ご紹介' ? 'ご紹介' + (C.referrer.trim() ? '（' + C.referrer.trim() + ' 様）' : '') : C.source) + '</dd>' +
     (C.note.trim() ? '<dt>ご要望</dt><dd>' + esc(C.note) + '</dd>' : '') + '</dl>' +
     linesHtml(cartItems(), tt.total) +
     '<p class="hint" style="margin:0">お支払いは受取時に店頭で現金でお願いいたします。</p>' +
@@ -846,6 +859,10 @@ function customerClick(b) {
   if (act === 'store') { C.storeId = id; validSel(); C.err = ''; renderC(); }
   else if (act === 'date') { C.date = v; validSel(); renderC(); }
   else if (act === 'time') { C.time = v; renderC(); }
+  else if (act === 'src') {
+    var y0 = window.scrollY; C.source = v; if (C.errField === 'source') { C.errField = ''; C.err = ''; }
+    renderC(); window.scrollTo(0, y0);
+  }
   else if (act === 'inc' || act === 'dec') {
     var y = window.scrollY;
     C.qty[id] = Math.max(0, (C.qty[id] || 0) + (act === 'inc' ? 1 : -1));
@@ -866,7 +883,7 @@ function customerClick(b) {
   else if (act === 'back') { C.view = 'form'; C.err = ''; renderC(); }
   else if (act === 'submit') {
     C.busy = true; C.err = ''; renderC();
-    API.createOrder({ storeId: C.storeId, date: C.date, time: C.time, items: cartItems().map(function (i) { return { id: i.id, qty: i.qty }; }), name: C.name, kana: C.kana, tel: C.tel, zip: C.zip, note: C.note, referrer: C.referrer })
+    API.createOrder({ storeId: C.storeId, date: C.date, time: C.time, items: cartItems().map(function (i) { return { id: i.id, qty: i.qty }; }), name: C.name, kana: C.kana, tel: C.tel, zip: C.zip, note: C.note, referrer: C.source === 'ご紹介' ? C.referrer : '', source: C.source })
       .then(function (r) {
         C.busy = false;
         if (r.ok) { C.done = r.order; C.view = 'done'; C.qty = {}; C.note = ''; C.time = ''; refreshData().then(renderC); return; }
@@ -962,7 +979,7 @@ function aOrders() {
   list.forEach(function (o) {
     h += '<tr' + (o.status === 'キャンセル' ? ' class="muted"' : '') + '><td class="nowrap c-no"><b>' + esc(o.no) + '</b></td><td class="c-st">' + statusPill(o.status) + '</td>' +
       '<td class="nowrap" data-l="受取">' + esc(o.storeName) + '<br>' + fmtDate(o.date) + ' ' + esc(o.time) + '〜' + esc(o.end) + '</td>' +
-      '<td data-l="お客様">' + esc(o.name) + (o.kana ? '<br><small>' + esc(o.kana) + '</small>' : '') + '<br><small>' + esc(o.tel) + '</small>' + (o.zip ? '<br><small>〒' + esc(o.zip) + (o.address ? ' ' + esc(o.address) : '') + '</small>' : '') + (o.referrer ? '<br><small>紹介：' + esc(o.referrer) + '</small>' : '') + '</td>' +
+      '<td data-l="お客様">' + esc(o.name) + (o.kana ? '<br><small>' + esc(o.kana) + '</small>' : '') + '<br><small>' + esc(o.tel) + '</small>' + (o.zip ? '<br><small>〒' + esc(o.zip) + (o.address ? ' ' + esc(o.address) : '') + '</small>' : '') + (o.source === 'ご紹介' ? '<br><small>ご紹介' + (o.referrer ? '：' + esc(o.referrer) : '') + '</small>' : o.source ? '<br><small>' + esc(o.source) + '</small>' : (o.referrer ? '<br><small>紹介：' + esc(o.referrer) + '</small>' : '')) + '</td>' +
       '<td data-l="ご注文">' + esc(summarize(o.items)) + (o.note ? '<br><small>備考：' + esc(o.note) + '</small>' : '') + '</td>' +
       '<td class="n" data-l="金額">' + yen(o.total) + '</td><td class="c-act"><div class="rowbtns">' +
       (o.status === '予約' ? '<button class="btn sm" data-act="status" data-id="' + esc(o.no) + '" data-v="受渡済">受渡済にする</button><button class="btn sm danger" data-act="status" data-id="' + esc(o.no) + '" data-v="キャンセル">キャンセル</button>'
@@ -983,11 +1000,11 @@ function filteredOrders() {
   }).sort(function (a, b) { return (a.date + a.time + a.no) < (b.date + b.time + b.no) ? -1 : 1; });
 }
 function downloadCsv() {
-  var head = ['受付番号', '状態', '受取店舗', '受取日', '受取時間', 'お名前', 'フリガナ', '電話番号', '郵便番号', 'ご注文内容', '点数', '合計金額', 'ご紹介者', 'ご要望', '受付日時'];
+  var head = ['受付番号', '状態', '受取店舗', '受取日', '受取時間', 'お名前', 'フリガナ', '電話番号', '郵便番号', 'ご注文内容', '点数', '合計金額', 'きっかけ', 'ご紹介者', 'ご要望', '受付日時'];
   var cell = function (v) { v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
   var rows = filteredOrders().map(function (o) {
     return [o.no, o.status, o.storeName, o.date, o.time + '〜' + o.end, o.name, o.kana, o.tel, o.zip,
-      summarize(o.items || []), o.qty, o.total, o.referrer || '', o.note, o.createdAt].map(cell).join(',');
+      summarize(o.items || []), o.qty, o.total, o.source || '', o.referrer || '', o.note, o.createdAt].map(cell).join(',');
   });
   var blob = new Blob(['\ufeff' + [head.join(',')].concat(rows).join('\r\n')], { type: 'text/csv' });
   var a = document.createElement('a');
