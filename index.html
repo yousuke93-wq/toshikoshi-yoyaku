@@ -539,10 +539,10 @@ var Mock = (function () {
       d.orders.push(o); save();
       return later({ ok: true, order: o });
     },
-    lookupOrder: function (no, tel) {
-      no = toHalf(no).trim(); tel = toHalf(tel).replace(/[^\d]/g, '');
-      var o = load().orders.filter(function (x) { return x.no === no && x.tel === tel; })[0];
-      return later(o ? { ok: true, order: o } : { ok: false, error: '受付番号と電話番号に一致するご予約が見つかりません。' });
+    lookupOrder: function (tel, kana) {
+      tel = toHalf(tel).replace(/[^\d]/g, ''); kana = kanaKey(kana);
+      var list = load().orders.filter(function (x) { return x.tel === tel && kanaKey(x.kana) === kana; });
+      return later(list.length && kana ? { ok: true, orders: list } : { ok: false, error: '電話番号とフリガナに一致するご予約が見つかりません。' });
     },
     adminApi: function (pw, action, data) {
       if (pw !== 'demo') return later({ ok: false, error: 'パスワードが違います。（デモのパスワードは demo）' });
@@ -562,12 +562,14 @@ var API = IS_LIVE ? {
     return liveCall({ action: 'public' }).then(function (r) { if (!r.settings) throw new Error(r.error || '読み込みに失敗しました'); return r; });
   },
   createOrder: function (p) { return liveCall({ action: 'create', payload: p }); },
-  lookupOrder: function (n, t) { return liveCall({ action: 'lookup', no: n, tel: t }); },
+  lookupOrder: function (t, k) { return liveCall({ action: 'lookup', tel: t, kana: k }); },
   adminApi: function (pw, a, d) { return liveCall({ action: 'admin', pw: pw, op: a, data: d || null }); }
 } : Mock;
 
 // ================= お客様画面 =================
-var C = { data: null, storeId: '', date: '', time: '', qty: {}, name: '', kana: '', tel: '', zip: '', address: '', note: '', referrer: '', view: 'form', errField: '', err: '', busy: false, done: null, lk: { no: '', tel: '', res: null, err: '' } };
+var C = { data: null, storeId: '', date: '', time: '', qty: {}, name: '', kana: '', tel: '', zip: '', address: '', note: '', referrer: '', view: 'form', errField: '', err: '', busy: false, done: null, lk: { tel: '', kana: '', res: null, err: '' } };
+// フリガナの照合用（ひらがな→カタカナ、空白を除く）
+function kanaKey(s) { return toKatakana(String(s || '')).replace(/[\s　]+/g, ''); }
 
 function startCustomer() {
   app.innerHTML = '<div class="center">読み込み中です…</div>';
@@ -781,7 +783,7 @@ function renderDone() {
   app.innerHTML = '<div class="wrap">' + headerHtml() +
     '<div class="sheet"><div class="stamp"><span class="lbl">受付番号</span><span class="no">' + esc(o.no) + '</span></div>' +
     '<p style="margin:0;text-align:center;font-weight:700">ご予約ありがとうございます。</p>' +
-    '<p class="hint" style="margin:0;text-align:center">この画面を保存（スクリーンショット）し、受取時に受付番号をお伝えください。</p>' +
+    '<p class="hint" style="margin:0;text-align:center">この画面を保存（スクリーンショット）し、受取時に受付番号をお伝えください。<br>保存し忘れても、ページ下の「ご予約内容の確認」から、お電話番号とフリガナでいつでも確認できます。</p>' +
     '<dl class="dl"><dt>受取店舗</dt><dd>' + esc(o.storeName) + '</dd>' +
     '<dt>受取日時</dt><dd>' + fmtDate(o.date) + '　' + esc(o.time) + '〜' + esc(o.end) + '</dd>' +
     '<dt>お名前</dt><dd>' + esc(o.name) + ' 様</dd></dl>' +
@@ -792,17 +794,18 @@ function renderDone() {
 }
 function renderLookup() {
   var L = C.lk, h = '<div class="wrap">' + headerHtml() + '<div class="sheet"><h2 style="margin:0;font-family:var(--display);font-size:22px">ご予約内容の確認</h2>' +
-    '<div class="fields"><label class="f">受付番号<input type="text" id="lk-no" data-lf="no" inputmode="numeric" value="' + esc(L.no) + '"></label>' +
-    '<label class="f">ご予約時の電話番号<input type="tel" id="lk-tel" data-lf="tel" inputmode="tel" value="' + esc(L.tel) + '"></label></div>' +
+    '<p class="hint" style="margin:0">ご予約のときに入力したお電話番号とフリガナを入れてください。受付番号がわからなくても確認できます。</p>' +
+    '<div class="fields"><label class="f">ご予約時の電話番号<input type="tel" id="lk-tel" data-lf="tel" inputmode="tel" autocomplete="tel" value="' + esc(L.tel) + '"></label>' +
+    '<label class="f">フリガナ<input type="text" id="lk-kana" data-lf="kana" placeholder="イッキュウ タロウ" value="' + esc(L.kana) + '"></label></div>' +
     '<div class="actions"><button class="btn ghost" data-act="toForm">予約画面に戻る</button><button class="btn" data-act="lookupGo">確認する</button></div>';
   if (L.err) h += '<div class="alert" role="alert">' + esc(L.err) + '</div>';
-  if (L.res) {
-    var o = L.res;
-    h += '<dl class="dl"><dt>状態</dt><dd>' + (o.status === 'キャンセル' ? 'キャンセル済み' : o.status === '受渡済' ? 'お受け取り済み' : 'ご予約中') + '</dd>' +
+  (L.res || []).forEach(function (o) {
+    h += '<dl class="dl"><dt>受付番号</dt><dd><b>' + esc(o.no) + '</b></dd><dt>状態</dt><dd>' + (o.status === 'キャンセル' ? 'キャンセル済み' : o.status === '受渡済' ? 'お受け取り済み' : 'ご予約中') + '</dd>' +
       '<dt>受取店舗</dt><dd>' + esc(o.storeName) + '</dd><dt>受取日時</dt><dd>' + fmtDate(o.date) + '　' + esc(o.time) + '〜' + esc(o.end) + '</dd>' +
       '<dt>お名前</dt><dd>' + esc(o.name) + ' 様</dd></dl>' + linesHtml(o.items, o.total) +
-      '<p class="hint" style="margin:0">変更・キャンセルは受取店舗へお電話ください。</p>';
-  }
+      '<hr class="rule" style="border:0;border-top:1px dashed var(--line);margin:4px 0;width:100%">';
+  });
+  if (L.res) h += '<p class="hint" style="margin:0">変更・キャンセルは受取店舗へお電話ください。</p>';
   app.innerHTML = h + '</div></div>';
 }
 
@@ -845,7 +848,7 @@ function customerClick(b) {
   else if (act === 'toForm') { C.view = C.done ? 'done' : 'form'; renderC(); }
   else if (act === 'lookupGo') {
     C.lk.err = ''; C.lk.res = null;
-    API.lookupOrder(C.lk.no, C.lk.tel).then(function (r) { if (r.ok) C.lk.res = r.order; else C.lk.err = r.error; renderC(); })
+    API.lookupOrder(C.lk.tel, C.lk.kana).then(function (r) { if (r.ok) C.lk.res = r.orders; else C.lk.err = r.error; renderC(); })
       .catch(function () { C.lk.err = '確認できませんでした。時間をおいてお試しください。'; renderC(); });
   }
 }
