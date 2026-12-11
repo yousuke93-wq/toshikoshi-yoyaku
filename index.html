@@ -57,6 +57,10 @@ button { cursor: pointer; }
 h1 .tw { display: inline-block; }
 h1 { font-family: var(--display); font-weight: 800; font-size: clamp(30px, 7vw, 42px); line-height: 1.25; margin: 0; text-wrap: balance; letter-spacing: .02em; }
 .lead { margin: 0; color: var(--muted); max-width: 36em; }
+.mastrow { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+.lkbtn { font: inherit; font-size: 14px; font-weight: 700; color: var(--accent); background: var(--surface, #fff); border: 1.5px solid var(--accent); border-radius: 999px; padding: 6px 14px; cursor: pointer; }
+.lkbtn:hover { background: var(--accent-soft); }
+@media (max-width: 560px) { .lkbtn { width: 100%; padding: 10px 14px; } }
 .pay { display: inline-flex; gap: 8px; align-items: center; font-size: 14px; font-weight: 500; padding: 4px 12px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); justify-self: start; }
 
 /* 申込の段 */
@@ -630,7 +634,9 @@ function headerHtml() {
   if (s.title) document.title = s.title + '｜一休そば';
   return '<header class="mast">' + (s.brand ? '<div class="brand">' + esc(s.brand) + '</div>' : '') + '<h1>' + titleHtml(s.title) + '</h1>' +
     (s.lead ? '<p class="lead">' + esc(s.lead) + '</p>' : '') +
-    '<span class="pay">お支払いは受取時に現金で</span></header>';
+    '<div class="mastrow"><span class="pay">お支払いは受取時に現金で</span>' +
+    (C.view === 'lookup' ? '' : '<button class="lkbtn" data-act="lookup">ご予約済みの方：内容の確認はこちら <span aria-hidden="true">›</span></button>') +
+    '</div></header>';
 }
 function noticeHtml() {
   var lines = String(C.data.settings.notice || '').split(/\n/).filter(function (x) { return x.trim(); });
