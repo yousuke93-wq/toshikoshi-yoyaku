@@ -72,6 +72,18 @@ h1 { font-family: var(--display); font-weight: 800; font-size: clamp(30px, 7vw, 
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .lkbtn { color: #1a0f0c; box-shadow: none; } }
 :root[data-theme="dark"] .lkbtn { color: #1a0f0c; box-shadow: none; }
 @media (max-width: 560px) { .lkbtn { width: 100%; padding: 12px 14px; } }
+.flyer-wrap { display: grid; gap: 8px; margin-bottom: 4px; }
+.flyer { position: relative; display: block; width: 100%; padding: 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: #fff; cursor: zoom-in; }
+.flyer img { display: block; width: 100%; height: auto; }
+.flyer .fz { position: absolute; right: 10px; bottom: 10px; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: #fff; background: rgba(27, 44, 68, .88); padding: 6px 12px; border-radius: 999px; }
+.lbx { position: fixed; inset: 0; z-index: 100; background: rgba(10, 12, 16, .92); overflow: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+.lbx .stage { min-height: 100%; display: flex; align-items: center; justify-content: center; padding: 56px 8px 72px; box-sizing: border-box; }
+.lbx img { display: block; max-width: 100%; height: auto; cursor: zoom-in; touch-action: pinch-zoom pan-x pan-y; }
+.lbx.zoom .stage { display: block; width: max-content; }
+.lbx.zoom img { max-width: none; width: 1100px; cursor: zoom-out; }
+.lbx .x, .lbx .zb { position: fixed; z-index: 101; font: inherit; font-weight: 700; border: 0; border-radius: 999px; cursor: pointer; }
+.lbx .x { top: calc(10px + env(safe-area-inset-top)); right: 10px; width: 44px; height: 44px; font-size: 24px; line-height: 44px; padding: 0; background: #fff; color: #1c1e22; }
+.lbx .zb { bottom: calc(14px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); padding: 12px 22px; font-size: 15px; background: #fff; color: #1c1e22; }
 .pay { display: inline-flex; gap: 8px; align-items: center; font-size: 14px; font-weight: 500; padding: 4px 12px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); justify-self: start; }
 
 /* 申込の段 */
@@ -648,6 +660,44 @@ function totals() {
 function storeName(id) { var s = C.data.stores.filter(function (x) { return x.id === id; })[0]; return s ? s.name : ''; }
 function winOf() { return winFor(C.storeId, C.date).filter(function (w) { return w.time === C.time; })[0]; }
 
+// チラシ画像（GitHubで index.html と同じ場所に置く）。タップで全画面表示、さらにタップ／ボタンで拡大
+var FLYER_SRC = 'chirashi.jpg';
+// 画像がまだ置かれていないときは、チラシの枠ごと隠す
+function flyerHtml() {
+  return '<div class="flyer-wrap"><button class="flyer" data-act="flyer" aria-label="チラシを拡大して見る"><img src="' + FLYER_SRC + '" alt="年越しそばのチラシ" loading="lazy" onerror="flyerMissing()">' +
+    '<span class="fz"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="10" cy="10" r="6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15 15l5 5M10 7v6M7 10h6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>タップで拡大</span></button>' +
+    '<p class="hint flyer-note" style="margin:0">※チラシの「五 年越しかけ蕎麦（乾麺）」は、WEB予約の対象外です。</p></div>';
+}
+function flyerMissing() { document.querySelectorAll('.flyer-wrap').forEach(function (e) { e.hidden = true; }); }
+function openFlyer() {
+  var back = document.activeElement;
+  var box = document.createElement('div');
+  box.className = 'lbx'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'チラシ');
+  box.innerHTML = '<div class="stage"><img src="' + FLYER_SRC + '" alt="年越しそばのチラシ"></div>' +
+    '<button class="x" aria-label="閉じる">×</button><button class="zb">拡大する</button>';
+  var img = box.querySelector('img'), zb = box.querySelector('.zb');
+  var prevOverflow = document.body.style.overflow;
+  document.body.style.overflow = 'hidden';
+  function setZoom(on, ev) {
+    var r = img.getBoundingClientRect();
+    var fx = ev ? (ev.clientX - r.left) / r.width : .5, fy = ev ? (ev.clientY - r.top) / r.height : .3;
+    box.classList.toggle('zoom', on); zb.textContent = on ? '画面に合わせる' : '拡大する';
+    if (on) { box.scrollLeft = img.offsetWidth * fx - box.clientWidth / 2; box.scrollTop = img.offsetTop + img.offsetHeight * fy - box.clientHeight / 2; }
+    else box.scrollTop = 0;
+  }
+  function close() {
+    document.removeEventListener('keydown', onKey); box.remove(); document.body.style.overflow = prevOverflow;
+    if (back && back.focus) back.focus();
+  }
+  function onKey(e) { if (e.key === 'Escape') close(); }
+  img.addEventListener('click', function (e) { e.stopPropagation(); setZoom(!box.classList.contains('zoom'), e); });
+  zb.addEventListener('click', function (e) { e.stopPropagation(); setZoom(!box.classList.contains('zoom')); });
+  box.querySelector('.x').addEventListener('click', close);
+  box.addEventListener('click', function (e) { if (e.target === box || e.target.className === 'stage') close(); });
+  document.addEventListener('keydown', onKey);
+  document.body.appendChild(box);
+  box.querySelector('.x').focus();
+}
 // サイト名を「WEB版」「年越し予約」「SOBANOWA」に分ける（見出しの札で別々に飾るため）
 function splitTitle(t) {
   t = String(t || '').trim();
@@ -694,54 +744,10 @@ function renderC() {
   var h = '<div class="wrap">' + headerHtml();
   if (C.err) h += '<div class="alert" id="err" role="alert">' + esc(C.err) + '</div>';
 
-  // 一 店舗
-  h += '<section class="step"><div class="num">一</div><h2>受取店舗</h2><div class="body"><div class="opts">';
-  d.stores.forEach(function (s) {
-    var has = datesFor(s.id).length > 0;
-    h += '<button class="opt" data-act="store" data-id="' + esc(s.id) + '" aria-pressed="' + (C.storeId === s.id) + '"' + (has ? '' : ' disabled') + '>' +
-      '<span class="t">' + esc(s.name) + '</span>' +
-      (s.address ? '<span class="s">' + esc(s.address) + '</span>' : '') +
-      (s.tel ? '<span class="s">TEL ' + esc(s.tel) + '</span>' : '') +
-      (has ? '' : '<span class="s">受付できる日がありません</span>') + '</button>';
-  });
-  if (!d.stores.length) h += '<p class="hint">現在受付している店舗はありません。</p>';
-  h += '</div></div></section>';
-
-  // 二 日付
-  var dates = C.storeId ? datesFor(C.storeId) : [];
-  h += '<section class="step' + (C.storeId ? '' : ' off') + '"><div class="num">二</div><h2>受取日</h2><div class="body">';
-  if (!C.storeId) h += '<p class="hint">先に受取店舗を選んでください。</p>';
-  else {
-    h += '<div class="chips">';
-    dates.forEach(function (x) {
-      h += '<button class="chip" data-act="date" data-v="' + x.date + '" aria-pressed="' + (C.date === x.date) + '"' + (x.open ? '' : ' disabled') + '>' +
-        '<span>' + fmtDate(x.date) + '</span><small>' + (!x.open ? '満枠' : isWhole() ? dayHours(C.storeId, x.date) : '受付中') + '</small></button>';
-    });
-    h += '</div>';
-  }
-  h += '</div></section>';
-
-  // 三 時間
-  var wins = C.date ? winFor(C.storeId, C.date) : [];
-  h += '<section class="step' + (C.date ? '' : ' off') + '"><div class="num">三</div><h2>受取時間</h2><div class="body">';
-  if (!C.date) h += '<p class="hint">受取日を選ぶと時間が表示されます。</p>';
-  else if (isWhole()) {
-    var ww = winOf();
-    h += '<p class="hours">' + (ww ? '<b>' + esc(ww.time) + '〜' + esc(ww.end) + '</b><span>この時間内にお越しください</span>' : 'この日は受付できません') + '</p>';
-  } else {
-    h += '<div class="chips">';
-    wins.forEach(function (w) {
-      var small = !w.ok ? '満枠' : (w.left !== null && w.left <= 3 ? '<span class="few">残り' + w.left + '</span>' : '〜' + w.end);
-      h += '<button class="chip" data-act="time" data-v="' + w.time + '" aria-pressed="' + (C.time === w.time) + '"' + (w.ok ? '' : ' disabled') + '>' +
-        '<span>' + w.time + '</span><small>' + small + '</small></button>';
-    });
-    h += '</div><p class="hint">表示の時間帯の中でお越しください。</p>';
-  }
-  h += '</div></section>';
-
-  // 四 商品
+  // 一 商品（チラシを見ながら選べるよう、最初に置く）
   var tt = totals(), max = Number(d.settings.maxQty) || 0;
-  h += '<section class="step"><div class="num">四</div><h2>ご注文</h2><div class="body"><div class="items">';
+  // チラシは「一 ご注文」の見出しのすぐ下、商品一覧の上に入れる
+  h += '<section class="step"><div class="num">一</div><h2>ご注文</h2><div class="body">' + flyerHtml() + '<div class="items">';
   var shown = openProducts();
   shown.forEach(function (p) {
     var n = C.qty[p.id] || 0, out = p.left === 0 || p.closed;
@@ -756,6 +762,51 @@ function renderC() {
   });
   if (!shown.length) h += '<p class="hint">現在受付している商品はありません。</p>';
   h += '</div>' + (max ? '<p class="hint">1回のご予約は' + max + '点までです。</p>' : '') + '</div></section>';
+
+  // 二 店舗
+  h += '<section class="step"><div class="num">二</div><h2>受取店舗</h2><div class="body"><div class="opts">';
+  d.stores.forEach(function (s) {
+    var has = datesFor(s.id).length > 0;
+    h += '<button class="opt" data-act="store" data-id="' + esc(s.id) + '" aria-pressed="' + (C.storeId === s.id) + '"' + (has ? '' : ' disabled') + '>' +
+      '<span class="t">' + esc(s.name) + '</span>' +
+      (s.address ? '<span class="s">' + esc(s.address) + '</span>' : '') +
+      (s.tel ? '<span class="s">TEL ' + esc(s.tel) + '</span>' : '') +
+      (has ? '' : '<span class="s">受付できる日がありません</span>') + '</button>';
+  });
+  if (!d.stores.length) h += '<p class="hint">現在受付している店舗はありません。</p>';
+  h += '</div></div></section>';
+
+  // 三 日付
+  var dates = C.storeId ? datesFor(C.storeId) : [];
+  h += '<section class="step' + (C.storeId ? '' : ' off') + '"><div class="num">三</div><h2>受取日</h2><div class="body">';
+  if (!C.storeId) h += '<p class="hint">先に受取店舗を選んでください。</p>';
+  else {
+    h += '<div class="chips">';
+    dates.forEach(function (x) {
+      h += '<button class="chip" data-act="date" data-v="' + x.date + '" aria-pressed="' + (C.date === x.date) + '"' + (x.open ? '' : ' disabled') + '>' +
+        '<span>' + fmtDate(x.date) + '</span><small>' + (!x.open ? '満枠' : isWhole() ? dayHours(C.storeId, x.date) : '受付中') + '</small></button>';
+    });
+    h += '</div>';
+  }
+  h += '</div></section>';
+
+  // 四 時間
+  var wins = C.date ? winFor(C.storeId, C.date) : [];
+  h += '<section class="step' + (C.date ? '' : ' off') + '"><div class="num">四</div><h2>受取時間</h2><div class="body">';
+  if (!C.date) h += '<p class="hint">受取日を選ぶと時間が表示されます。</p>';
+  else if (isWhole()) {
+    var ww = winOf();
+    h += '<p class="hours">' + (ww ? '<b>' + esc(ww.time) + '〜' + esc(ww.end) + '</b><span>この時間内にお越しください</span>' : 'この日は受付できません') + '</p>';
+  } else {
+    h += '<div class="chips">';
+    wins.forEach(function (w) {
+      var small = !w.ok ? '満枠' : (w.left !== null && w.left <= 3 ? '<span class="few">残り' + w.left + '</span>' : '〜' + w.end);
+      h += '<button class="chip" data-act="time" data-v="' + w.time + '" aria-pressed="' + (C.time === w.time) + '"' + (w.ok ? '' : ' disabled') + '>' +
+        '<span>' + w.time + '</span><small>' + small + '</small></button>';
+    });
+    h += '</div><p class="hint">表示の時間帯の中でお越しください。</p>';
+  }
+  h += '</div></section>';
 
   // 五 お客様情報
   var fld = function (k, label, attrs, full, optional) {
@@ -896,6 +947,7 @@ function customerClick(b) {
       .catch(function (e) { C.busy = false; C.err = '送信できませんでした。通信状況をご確認のうえ、もう一度お試しください。'; renderC(); });
   }
   else if (act === 'again') { C.view = 'form'; C.done = null; renderC(); window.scrollTo(0, 0); }
+  else if (act === 'flyer') openFlyer();
   else if (act === 'lookup') { C.view = 'lookup'; C.lk.res = null; C.lk.err = ''; renderC(); window.scrollTo(0, 0); }
   else if (act === 'toForm') { C.view = C.done ? 'done' : 'form'; renderC(); }
   else if (act === 'lookupGo') {
