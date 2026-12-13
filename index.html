@@ -661,14 +661,19 @@ function storeName(id) { var s = C.data.stores.filter(function (x) { return x.id
 function winOf() { return winFor(C.storeId, C.date).filter(function (w) { return w.time === C.time; })[0]; }
 
 // チラシ画像（GitHubで index.html と同じ場所に置く）。タップで全画面表示、さらにタップ／ボタンで拡大
-var FLYER_SRC = 'chirashi.jpg';
+// ファイル名が「chirashi.jpg.jpg」になっていても表示できるよう、順に試す
+var FLYER_SRCS = ['chirashi.jpg', 'chirashi.jpg.jpg'], FLYER_SRC = FLYER_SRCS[0];
 // 画像がまだ置かれていないときは、チラシの枠ごと隠す
 function flyerHtml() {
-  return '<div class="flyer-wrap"><button class="flyer" data-act="flyer" aria-label="チラシを拡大して見る"><img src="' + FLYER_SRC + '" alt="年越しそばのチラシ" loading="lazy" onerror="flyerMissing()">' +
+  return '<div class="flyer-wrap"><button class="flyer" data-act="flyer" aria-label="チラシを拡大して見る"><img src="' + FLYER_SRC + '" alt="年越しそばのチラシ" loading="lazy" onerror="flyerMissing(this)">' +
     '<span class="fz"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="10" cy="10" r="6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15 15l5 5M10 7v6M7 10h6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>タップで拡大</span></button>' +
     '<p class="hint flyer-note" style="margin:0">※チラシの「五 年越しかけ蕎麦（乾麺）」は、WEB予約の対象外です。</p></div>';
 }
-function flyerMissing() { document.querySelectorAll('.flyer-wrap').forEach(function (e) { e.hidden = true; }); }
+function flyerMissing(img) {
+  var i = FLYER_SRCS.indexOf(FLYER_SRC);
+  if (img && i < FLYER_SRCS.length - 1) { FLYER_SRC = FLYER_SRCS[i + 1]; img.src = FLYER_SRC; return; }
+  document.querySelectorAll('.flyer-wrap').forEach(function (e) { e.hidden = true; });
+}
 function openFlyer() {
   var back = document.activeElement;
   var box = document.createElement('div');
