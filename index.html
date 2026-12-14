@@ -1255,7 +1255,10 @@ function validateDraft() {
 function adminClick(b) {
   var act = b.getAttribute('data-act'), d = A.draft;
   if (act === 'login') { var el = document.getElementById('a-pw'); A.pw = el ? el.value : ''; A.err = ''; renderA(); adminCall('load'); }
-  else if (act === 'reload') { A.msg = ''; adminCall('load'); }
+  else if (act === 'reload') {
+    A.msg = ''; b.textContent = '読み込み中…';
+    adminCall('load').then(function (r) { if (r && r.ok) { A.msg = '最新の予約を読み込みました（' + String(r.now || '').slice(11, 16) + ' 時点）。'; renderA(); } });
+  }
   else if (act === 'tab') { A.tab = b.getAttribute('data-v'); A.msg = ''; renderA(); window.scrollTo(0, 0); }
   else if (act === 'search') { renderA(); }
   else if (act === 'status') {
