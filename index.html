@@ -144,6 +144,10 @@ input[type=text], input[type=tel], input[type=password], input[type=number], inp
   width: 100%; min-width: 0; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; background: var(--surface);
 }
 textarea { min-height: 84px; resize: vertical; }
+/* iPhoneは16px未満の入力欄を触ると画面が勝手に拡大されるため、入力欄の文字は16pxにそろえる */
+input, select, textarea { font-size: 16px !important; }
+.remember { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); }
+.remember input { width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
 [aria-invalid="true"] { border-color: var(--shu); box-shadow: 0 0 0 1px var(--shu); }
 
 .alert { border: 1px solid var(--shu); color: var(--shu); background: var(--surface); border-radius: 10px; padding: 10px 14px; font-weight: 500; margin-top: 16px; }
@@ -983,13 +987,30 @@ function customerClick(b) {
 var A = { pw: '', data: null, draft: null, tab: 'orders', f: { store: '', date: '', status: 'active', q: '', sender: '' }, dirty: false, msg: '', err: '', busy: false };
 var TABS = [['orders', '予約一覧'], ['tally', '製造数の集計'], ['senders', '配信者'], ['slots', '受取日時'], ['products', '商品'], ['stores', '店舗'], ['settings', '基本設定']];
 
-function startAdmin() { renderA(); }
+// 「このスマホでログインしたままにする」：パスワードをこの端末だけに保存し、次回から自動でログインする
+var ADMIN_KEY = 'tk_admin_pw';
+function savedPw(v) {
+  try { if (v === undefined) return localStorage.getItem(ADMIN_KEY) || ''; if (v) localStorage.setItem(ADMIN_KEY, v); else localStorage.removeItem(ADMIN_KEY); } catch (e) {}
+  return '';
+}
+A.remember = true;
+function startAdmin() {
+  var pw = savedPw();
+  if (!pw) { renderA(); return; }
+  A.pw = pw; A.auto = true;
+  app.innerHTML = '<div class="center">読み込み中です…</div>';
+  adminCall('load').then(function (r) {
+    A.auto = false;
+    if (r && !r.ok) { savedPw(''); A.err = 'パスワードが変わったため、もう一度ログインしてください。'; renderA(); }  // 通信失敗のときは保存したパスワードを残す
+  });
+}
 function adminCall(action, data) {
   A.busy = true;
   return API.adminApi(A.pw, action, data).then(function (r) {
     A.busy = false;
-    if (!r.ok) { A.err = r.error; if (!A.data) A.pw = ''; renderA(); return r; }
+    if (!r.ok) { A.err = r.error; if (!A.data) A.pw = ''; if (!A.auto) renderA(); return r; }
     A.err = '';
+    if (!A.data && action === 'load' && A.remember) savedPw(A.pw);
     A.data = r;
     if (!A.dirty || action === 'saveConfig') { A.draft = clone(r.config); A.dirty = false; }
     renderA();
@@ -1000,6 +1021,7 @@ function renderA() {
   if (!A.data) {
     app.innerHTML = '<div class="wrap"><div class="login"><div class="brand">ご紹介専用</div><h1 style="font-size:26px">管理画面</h1>' +
       '<label class="f">パスワード<input type="password" id="a-pw" autocomplete="current-password"></label>' +
+      '<label class="remember"><input type="checkbox" id="a-remember"' + (A.remember ? ' checked' : '') + '>このスマホ・パソコンでログインしたままにする</label>' +
       (A.err ? '<div class="alert" role="alert">' + esc(A.err) + '</div>' : '') +
       '<button class="btn" data-act="login"' + (A.busy ? ' disabled' : '') + '>ログイン</button>' +
       (IS_LIVE ? '' : '<p class="hint">デモのパスワードは demo です。</p>') + '</div></div>';
@@ -1010,7 +1032,7 @@ function renderA() {
   var y = window.scrollY;
   var h = '<div class="wrap wide"><div class="ahead"><div style="display:grid;gap:2px"><span class="brand">' + esc(A.draft.settings.brand || 'ご紹介専用') + '　管理</span><h1>' + titleHtml(A.draft.settings.title) + '</h1></div>' +
     '<div class="rowbtns">' +
-    '<button class="btn sm ghost" data-act="reload">最新に更新</button></div></div>';
+    '<button class="btn sm ghost" data-act="reload">最新に更新</button><button class="btn sm ghost" data-act="logout">ログアウト</button></div></div>';
   h += '<div class="tabs" role="tablist">' + TABS.map(function (t) {
     return '<button class="tab" role="tab" data-act="tab" data-v="' + t[0] + '" aria-selected="' + (A.tab === t[0]) + '">' + t[1] + '</button>';
   }).join('') + '</div>';
@@ -1254,10 +1276,14 @@ function validateDraft() {
 }
 function adminClick(b) {
   var act = b.getAttribute('data-act'), d = A.draft;
-  if (act === 'login') { var el = document.getElementById('a-pw'); A.pw = el ? el.value : ''; A.err = ''; renderA(); adminCall('load'); }
+  if (act === 'login') { var el = document.getElementById('a-pw'), rm = document.getElementById('a-remember'); A.remember = !rm || rm.checked; A.pw = el ? el.value : ''; A.err = ''; renderA(); adminCall('load'); }
   else if (act === 'reload') {
     A.msg = ''; b.textContent = '読み込み中…';
     adminCall('load').then(function (r) { if (r && r.ok) { A.msg = '最新の予約を読み込みました（' + String(r.now || '').slice(11, 16) + ' 時点）。'; renderA(); } });
+  }
+  else if (act === 'logout') {
+    if (A.dirty && !window.confirm('保存していない変更があります。ログアウトしますか？')) return;
+    savedPw(''); A.pw = ''; A.data = null; A.draft = null; A.dirty = false; A.msg = ''; A.err = ''; renderA();
   }
   else if (act === 'tab') { A.tab = b.getAttribute('data-v'); A.msg = ''; renderA(); window.scrollTo(0, 0); }
   else if (act === 'search') { renderA(); }
@@ -1319,7 +1345,7 @@ function adminClick(b) {
     A.busy = true;
     API.adminApi(A.pw, 'changePassword', { newPassword: n1 }).then(function (r) {
       A.busy = false;
-      if (r.ok) { A.pw = n1; A.err = ''; A.msg = 'パスワードを変更しました。次回から新しいパスワードでログインしてください。'; }
+      if (r.ok) { A.pw = n1; if (savedPw()) savedPw(n1); A.err = ''; A.msg = 'パスワードを変更しました。次回から新しいパスワードでログインしてください。'; }
       else { A.err = r.error; A.msg = ''; }
       renderA();
     }).catch(function () { A.busy = false; A.err = '通信に失敗しました。'; renderA(); });
