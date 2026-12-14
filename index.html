@@ -834,7 +834,7 @@ function renderC() {
   var fld = function (k, label, attrs, full, optional) {
     var bad = C.errField === k ? ' aria-invalid="true"' : '';
     var input = k === 'note'
-      ? '<textarea id="f-note" data-f="note"' + bad + ' placeholder="例）薬味は多めでお願いします">' + esc(C.note) + '</textarea>'
+      ? '<textarea id="f-note" data-f="note"' + bad + ' placeholder="お店へお伝えしておきたいことがあれば、ご記入ください">' + esc(C.note) + '</textarea>'
       : '<input id="f-' + k + '" data-f="' + k + '"' + (optional ? '' : ' required') + bad + ' ' + attrs + ' value="' + esc(C[k]) + '">';
     return '<label class="f' + (full ? ' full' : '') + '"><span class="lb">' + label +
       (optional ? '<span class="opt-tag">任意</span>' : '<span class="req">必須</span>') + '</span>' + input + '</label>';
@@ -854,7 +854,7 @@ function renderC() {
         (v === 'ご紹介' ? 'ご家族・お知り合いから聞いた' : 'LINEや店頭・昨年のご注文など') + '</span></button>';
     }).join('') + '</div></div>' +
     (C.source === 'ご紹介' ? fld('referrer', 'ご紹介者のお名前', 'type="text" placeholder="一休 花子"', true, true) : '') +
-    fld('note', 'ご要望', '', true, true) +
+    fld('note', '備考', '', true, true) +
     '</div>' + (d.settings.privacy ? '<p class="hint">' + esc(d.settings.privacy) + '</p>' : '') + '</div></section>';
 
   h += noticeHtml() + footHtml() + '</div>';
@@ -891,7 +891,7 @@ function renderConfirm() {
     '<dt>電話番号</dt><dd>' + esc(C.tel) + '</dd>' +
     '<dt>郵便番号</dt><dd>〒' + esc(C.zip) + '</dd>' +
     '<dt>きっかけ</dt><dd>' + esc(C.source === 'ご紹介' ? 'ご紹介' + (C.referrer.trim() ? '（' + C.referrer.trim() + ' 様）' : '') : C.source) + '</dd>' +
-    (C.note.trim() ? '<dt>ご要望</dt><dd>' + esc(C.note) + '</dd>' : '') + '</dl>' +
+    (C.note.trim() ? '<dt>備考</dt><dd>' + esc(C.note) + '</dd>' : '') + '</dl>' +
     linesHtml(cartItems(), tt.total) +
     '<p class="hint" style="margin:0">お支払いは受取時に店頭で現金でお願いいたします。</p>' +
     '<div class="actions"><button class="btn ghost" data-act="back"' + (C.busy ? ' disabled' : '') + '>修正する</button>' +
@@ -1074,7 +1074,7 @@ function filteredOrders() {
   }).sort(function (a, b) { return (a.date + a.time + a.no) < (b.date + b.time + b.no) ? -1 : 1; });
 }
 function downloadCsv() {
-  var head = ['受付番号', '状態', '受取店舗', '受取日', '受取時間', 'お名前', 'フリガナ', '電話番号', '郵便番号', 'ご注文内容', '点数', '合計金額', 'きっかけ', 'ご紹介者', '配信者', 'ご要望', '受付日時'];
+  var head = ['受付番号', '状態', '受取店舗', '受取日', '受取時間', 'お名前', 'フリガナ', '電話番号', '郵便番号', 'ご注文内容', '点数', '合計金額', 'きっかけ', 'ご紹介者', '配信者', '備考', '受付日時'];
   var cell = function (v) { v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
   var rows = filteredOrders().map(function (o) {
     return [o.no, o.status, o.storeName, o.date, o.time + '〜' + o.end, o.name, o.kana, o.tel, o.zip,
