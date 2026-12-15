@@ -847,7 +847,7 @@ function renderC() {
     '<p class="hint">「任意」以外の項目はすべてご入力ください。</p><div class="fields">' +
     fld('name', 'お名前', 'type="text" autocomplete="name" placeholder="一休 太郎"') +
     fld('kana', 'フリガナ', 'type="text" placeholder="イッキュウ タロウ"') +
-    fld('tel', '電話番号', 'type="tel" autocomplete="tel" inputmode="tel" placeholder="09012345678"') +
+    fld('tel', '電話番号', 'type="tel" autocomplete="tel" inputmode="tel" placeholder="090-1234-5678" maxlength="13"') +
     fld('zip', '郵便番号', 'type="text" autocomplete="postal-code" inputmode="numeric" maxlength="8" placeholder="0530000"') +
     '<p class="zipmsg" id="zipmsg" role="status"' + (zipMsg() ? '' : ' hidden') + '>' + esc(zipMsg()) + '</p>' +
     '<div class="f full"><span class="lb">このページを知ったきっかけ<span class="req">必須</span></span>' +
@@ -892,7 +892,7 @@ function renderConfirm() {
     '<dl class="dl"><dt>受取店舗</dt><dd>' + esc(storeName(C.storeId)) + '</dd>' +
     '<dt>受取日時</dt><dd>' + fmtDate(C.date) + '　' + (w ? w.time + '〜' + w.end : '') + '</dd>' +
     '<dt>お名前</dt><dd>' + esc(C.name) + (C.kana ? '（' + esc(C.kana) + '）' : '') + '</dd>' +
-    '<dt>電話番号</dt><dd>' + esc(C.tel) + '</dd>' +
+    '<dt>電話番号</dt><dd>' + esc(fmtTel(C.tel)) + '</dd>' +
     '<dt>郵便番号</dt><dd>〒' + esc(C.zip) + '</dd>' +
     '<dt>きっかけ</dt><dd>' + esc(C.source === 'ご紹介' ? 'ご紹介' + (C.referrer.trim() ? '（' + C.referrer.trim() + ' 様）' : '') : C.source) + '</dd>' +
     (C.note.trim() ? '<dt>備考</dt><dd>' + esc(C.note) + '</dd>' : '') + '</dl>' +
@@ -920,7 +920,7 @@ function renderDone() {
 function renderLookup() {
   var L = C.lk, h = '<div class="wrap">' + headerHtml() + '<div class="sheet"><h2 style="margin:0;font-family:var(--display);font-size:22px">ご予約内容の確認</h2>' +
     '<p class="hint" style="margin:0">ご予約のときに入力したお電話番号とフリガナを入れてください。受付番号がわからなくても確認できます。</p>' +
-    '<div class="fields"><label class="f">ご予約時の電話番号<input type="tel" id="lk-tel" data-lf="tel" inputmode="tel" autocomplete="tel" value="' + esc(L.tel) + '"></label>' +
+    '<div class="fields"><label class="f">ご予約時の電話番号<input type="tel" id="lk-tel" data-lf="tel" inputmode="tel" autocomplete="tel" maxlength="13" placeholder="090-1234-5678" value="' + esc(L.tel) + '"></label>' +
     '<label class="f">フリガナ<input type="text" id="lk-kana" data-lf="kana" placeholder="イッキュウ タロウ" value="' + esc(L.kana) + '"></label></div>' +
     '<div class="actions"><button class="btn ghost" data-act="toForm">予約画面に戻る</button><button class="btn" data-act="lookupGo">確認する</button></div>';
   if (L.err) h += '<div class="alert" role="alert">' + esc(L.err) + '</div>';
@@ -1072,7 +1072,7 @@ function aOrders() {
   list.forEach(function (o) {
     h += '<tr' + (o.status === 'キャンセル' ? ' class="muted"' : '') + '><td class="nowrap c-no"><b>' + esc(o.no) + '</b></td><td class="c-st">' + statusPill(o.status) + '</td>' +
       '<td class="nowrap" data-l="受取">' + esc(o.storeName) + '<br>' + fmtDate(o.date) + ' ' + esc(o.time) + '〜' + esc(o.end) + '</td>' +
-      '<td data-l="お客様">' + esc(o.name) + (o.kana ? '<br><small>' + esc(o.kana) + '</small>' : '') + '<br><small>' + esc(o.tel) + '</small>' + (o.zip ? '<br><small>〒' + esc(o.zip) + (o.address ? ' ' + esc(o.address) : '') + '</small>' : '') + (o.source === 'ご紹介' ? '<br><small>ご紹介' + (o.referrer ? '：' + esc(o.referrer) : '') + '</small>' : o.source ? '<br><small>' + esc(o.source) + '</small>' : (o.referrer ? '<br><small>紹介：' + esc(o.referrer) + '</small>' : '')) +
+      '<td data-l="お客様">' + esc(o.name) + (o.kana ? '<br><small>' + esc(o.kana) + '</small>' : '') + '<br><small>' + esc(fmtTel(o.tel)) + '</small>' + (o.zip ? '<br><small>〒' + esc(o.zip) + (o.address ? ' ' + esc(o.address) : '') + '</small>' : '') + (o.source === 'ご紹介' ? '<br><small>ご紹介' + (o.referrer ? '：' + esc(o.referrer) : '') + '</small>' : o.source ? '<br><small>' + esc(o.source) + '</small>' : (o.referrer ? '<br><small>紹介：' + esc(o.referrer) + '</small>' : '')) +
         (o.sender ? '<br><small class="sndr">配信：' + esc(senderName(A.data.config, o.sender)) + '</small>' : '') + '</td>' +
       '<td data-l="ご注文">' + esc(summarize(o.items)) + (o.note ? '<br><small>備考：' + esc(o.note) + '</small>' : '') + '</td>' +
       '<td class="n" data-l="金額">' + yen(o.total) + '</td><td class="c-act"><div class="rowbtns">' +
@@ -1091,7 +1091,7 @@ function filteredOrders() {
     if (f.status !== 'active' && f.status !== 'all' && o.status !== f.status) return false;
     if (f.sender === '-' && o.sender) return false;
     if (f.sender && f.sender !== '-' && o.sender !== f.sender) return false;
-    if (f.q) { var q = toHalf(f.q).trim(); if ((o.no + o.name + o.kana + o.tel + (o.address || '') + (o.referrer || '')).indexOf(q) < 0) return false; }
+    if (f.q) { var q = toHalf(f.q).trim(); if ((o.no + o.name + o.kana + o.tel + fmtTel(o.tel) + (o.address || '') + (o.referrer || '')).indexOf(q) < 0) return false; }
     return true;
   }).sort(function (a, b) { return (a.date + a.time + a.no) < (b.date + b.time + b.no) ? -1 : 1; });
 }
@@ -1380,9 +1380,34 @@ app.addEventListener('click', function (e) {
   if (!b || b.disabled) return;
   if (MODE === 'admin') adminClick(b); else customerClick(b);
 });
+// 電話番号に「-」を自動で入れる（携帯 090-1234-5678、苫小牧の固定電話 0144-12-3456 など）
+function fmtTel(v) {
+  var d = toHalf(v).replace(/[^\d]/g, '').slice(0, 11);
+  var cut = function (a, b) { return [d.slice(0, a), d.slice(a, a + b), d.slice(a + b)].filter(Boolean).join('-'); };
+  if (/^0[5789]0/.test(d)) return cut(3, 4);             // 携帯・IP電話 3-4-4
+  if (/^0(120|800)/.test(d)) return cut(4, 3);           // フリーダイヤル 4-3-3
+  if (/^0[36]/.test(d)) return cut(2, 4);                // 東京・大阪 2-4-4
+  if (/^011/.test(d)) return cut(3, 3);                  // 札幌 3-3-4
+  return d.length > 1 ? cut(4, 2) : d;                   // 苫小牧（0144）など 4-2-4
+}
+function telInput(el, e) {
+  // 消しているときは「-」を足さない（消せなくなるため）。入力のときと、欄を離れたときに整える
+  if (e && e.inputType && e.inputType.indexOf('delete') === 0) return el.value;
+  var atEnd = el.selectionStart === el.value.length, v = fmtTel(el.value);
+  if (v !== el.value) { el.value = v; if (atEnd) el.setSelectionRange(v.length, v.length); }
+  return v;
+}
+app.addEventListener('focusout', function (e) {
+  var el = e.target;
+  if (MODE === 'admin' || el.type !== 'tel') return;
+  el.value = fmtTel(el.value);
+  if (el.hasAttribute('data-f')) C[el.getAttribute('data-f')] = el.value;
+  if (el.hasAttribute('data-lf')) C.lk[el.getAttribute('data-lf')] = el.value;
+});
 app.addEventListener('input', function (e) {
   var el = e.target;
   if (MODE === 'admin') { if (el.type !== 'checkbox' && el.tagName !== 'SELECT') adminInput(el); return; }
+  if (el.type === 'tel') telInput(el, e);
   if (el.hasAttribute('data-f')) C[el.getAttribute('data-f')] = el.value;
   if (el.id === 'f-zip') {
     // 郵便番号を7桁入れた時点で、対象外の地域ならすぐ知らせる
