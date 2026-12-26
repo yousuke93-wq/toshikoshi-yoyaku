@@ -152,6 +152,74 @@ input[type=text], input[type=tel], input[type=password], input[type=number], inp
 textarea { min-height: 84px; resize: vertical; }
 /* iPhoneは16px未満の入力欄を触ると画面が勝手に拡大されるため、入力欄の文字は16pxにそろえる */
 input, select, textarea { font-size: 16px !important; }
+/* ===== ご予約承り票（お客様控え）の印刷 ===== */
+.slipview { position: fixed; inset: 0; z-index: 200; background: #d9d7d0; overflow: auto; -webkit-overflow-scrolling: touch; }
+.sv-bar { position: sticky; top: 0; z-index: 1; display: flex; gap: 10px; align-items: center; justify-content: flex-end; flex-wrap: wrap; padding: 10px 14px; background: #1b2c44; color: #fff; }
+.sv-bar .sv-t { margin-right: auto; font-weight: 700; }
+.sv-bar button { font: inherit; font-weight: 700; border: 0; border-radius: 999px; padding: 8px 18px; cursor: pointer; }
+.sv-bar .sv-p { background: #fff; color: #1b2c44; } .sv-bar .sv-x { background: transparent; color: #fff; border: 1.5px solid #fff; }
+.sv-pages { padding: 16px; display: grid; gap: 16px; justify-content: center; }
+.slip { --ink: #1c1e22; --fill: #1f3a8a; --red: #c0392b; width: 277mm; min-height: 150mm; box-sizing: border-box; background: #fff; color: var(--ink); border: 2px solid var(--red); padding: 6mm 7mm; font-family: "Zen Kaku Gothic New", "Hiragino Sans", "Yu Gothic", "Meiryo", sans-serif; font-size: 11pt; line-height: 1.35; }
+.slip .fill { color: var(--fill); font-weight: 700; }
+.slip .top { display: grid; grid-template-columns: 62mm 1fr 92mm; gap: 6mm; align-items: start; }
+.slip .no { border-bottom: 1px solid var(--ink); font-weight: 700; font-size: 13pt; padding-bottom: 1mm; }
+.slip .no .fill { font-size: 16pt; margin-left: 4mm; }
+.slip .copy { color: #8a8780; font-weight: 700; font-size: 16pt; margin-top: 2mm; }
+.slip .ttl { text-align: center; }
+.slip .ttl h1 { margin: 0; font-family: "Shippori Mincho B1", "Hiragino Mincho ProN", "Yu Mincho", serif; font-weight: 800; font-size: 22pt; letter-spacing: .08em; border-bottom: 2px solid var(--ink); padding-bottom: 1mm; }
+.slip .pick { margin-top: 2mm; font-weight: 700; font-size: 13pt; }
+.slip .pick .fill { font-size: 19pt; margin: 0 1.5mm 0 4mm; }
+.slip .meta { display: grid; grid-template-columns: 22mm 24mm 1fr; border: 1.5px solid var(--ink); }
+.slip .meta > div { padding: 1.5mm 2mm; text-align: center; border-left: 1px solid var(--ink); }
+.slip .meta > div:first-child { border-left: 0; }
+.slip .meta .h { font-size: 8pt; letter-spacing: .2em; color: #555; }
+.slip .meta .v { margin-top: 2mm; font-size: 13pt; }
+.slip .meta .shops { text-align: left; font-size: 8.5pt; line-height: 1.5; }
+.slip .cust { display: grid; grid-template-columns: 1fr 82mm; border: 2px solid var(--ink); margin-top: 4mm; }
+.slip .cust > div { padding: 2mm 4mm; }
+.slip .cust > div + div { border-left: 1.5px solid var(--ink); }
+.slip .kana { font-size: 10pt; color: #444; }
+.slip .name { display: flex; align-items: baseline; gap: 6mm; margin-top: 2mm; }
+.slip .name .fill { font-size: 18pt; flex: 1; letter-spacing: .1em; }
+.slip .name .sama { font-weight: 700; font-size: 14pt; }
+.slip .telh { font-weight: 700; }
+.slip .tel { margin-top: 3mm; font-size: 12pt; } .slip .tel .fill { font-size: 18pt; margin-left: 4mm; }
+.slip .mid { display: grid; grid-template-columns: 1fr 98mm; gap: 6mm; margin-top: 4mm; align-items: start; }
+.slip table { width: 100%; border-collapse: collapse; border: 2px solid var(--ink); }
+.slip th, .slip td { border: 1px solid var(--ink); padding: 1.2mm 2mm; }
+.slip th { font-size: 10pt; letter-spacing: .3em; background: #f4f3ef; }
+.slip td.pn { font-weight: 700; font-size: 12pt; }
+.slip td.pn .n { display: inline-flex; width: 6mm; height: 6mm; border-radius: 50%; background: var(--ink); color: #fff; align-items: center; justify-content: center; font-size: 9pt; margin-right: 2mm; vertical-align: 1px; }
+.slip td.snum { font-family: inherit; color: var(--ink); font-weight: 600; font-size: 11pt; text-align: right; white-space: nowrap; width: 24mm; }
+.slip td.snum small { font-size: 8pt; margin-left: 1mm; }
+.slip td.snum .ep { display: block; text-align: left; color: var(--red); font-size: 7pt; font-weight: 700; }
+.slip td.snum .fill { font-size: 13pt; }
+.slip .note { margin-top: 2mm; font-size: 10pt; } .slip .note .fill { font-weight: 500; margin-left: 4mm; }
+.slip .shop { border: 2px solid var(--ink); padding: 3mm; display: grid; grid-template-columns: auto 1fr; gap: 3mm; align-items: center; }
+.slip .shop .lbl { font-weight: 800; font-size: 14pt; line-height: 1.2; }
+.slip .shop .sopts { display: flex; flex-wrap: wrap; gap: 2mm; }
+.slip .shop .o { border: 1px dashed #999; border-radius: 999px; padding: 1.5mm 3mm; font-size: 9pt; color: #777; text-align: center; }
+.slip .shop .o.on { border: 2px solid var(--red); color: var(--red); font-weight: 800; background: #fdeeee; }
+.slip .sum { border: 2px solid var(--ink); margin-top: 4mm; display: grid; grid-template-columns: 30mm 1fr; }
+.slip .sum > div { padding: 2mm 4mm; border-top: 1px solid var(--ink); display: flex; align-items: center; }
+.slip .sum > div:nth-child(-n+2) { border-top: 0; }
+.slip .sum > div:nth-child(odd) { border-right: 1px solid var(--ink); font-weight: 800; font-size: 14pt; letter-spacing: .4em; justify-content: center; }
+.slip .sum .tot { justify-content: flex-end; } .slip .sum .tot .fill { font-size: 20pt; margin-right: 2mm; }
+.slip .sum .spay { justify-content: center; gap: 6mm; }
+.slip .spay .c { width: 11mm; height: 11mm; border-radius: 50%; border: 1px solid #aaa; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; color: #888; }
+.slip .spay .c.on { border: 2px solid var(--red); color: var(--red); background: #fdeeee; }
+.slip .sfoot { margin-top: 3mm; font-size: 8pt; color: #777; text-align: right; }
+@media (max-width: 1100px) { .sv-pages { justify-content: start; } }
+@page { size: A4 landscape; margin: 8mm; }
+@media print {
+  body.printing-slips > *:not(.slipview) { display: none !important; }
+  body.printing-slips { background: #fff !important; }
+  .slipview { position: static; background: #fff; overflow: visible; }
+  .sv-bar { display: none !important; }
+  .sv-pages { padding: 0; gap: 0; display: block; }
+  .slip { page-break-after: always; break-after: page; margin: 0 auto; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .slip:last-child { page-break-after: auto; break-after: auto; }
+}
 .rcv { color: var(--muted); font-size: 11px; line-height: 1.4; font-weight: 400; }
 .remember { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); }
 .remember input { width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
@@ -1074,7 +1142,8 @@ function aOrders() {
     '<button class="btn sm ghost" data-act="search">絞り込む</button></div>';
   h += '<div class="kpis"><div><span>件数</span><b>' + list.length + '</b></div><div><span>点数</span><b>' +
     live.reduce(function (a, o) { return a + o.qty; }, 0) + '</b></div><div><span>金額（キャンセル除く）</span><b>' + yen(live.reduce(function (a, o) { return a + o.total; }, 0)) + '</b></div>' +
-    (IS_LIVE ? '<div style="align-self:end"><button class="btn sm ghost" data-act="csv">表示中の予約をCSVで保存</button></div>' : '') + '</div>';
+    '<div style="align-self:end;display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm ghost" data-act="slips">表示中の控えをまとめて作成</button>' +
+    (IS_LIVE ? '<button class="btn sm ghost" data-act="csv">表示中の予約をCSVで保存</button>' : '') + '</div></div>';
   h += '<div class="tbl-wrap cards"><table><thead><tr><th>番号</th><th>状態</th><th>受取</th><th>お客様・連絡先</th><th>ご注文</th><th class="n">金額</th><th>操作</th></tr></thead><tbody>';
   if (!list.length) h += '<tr><td colspan="7" class="c-empty" style="color:var(--muted)">該当する予約はありません。</td></tr>';
   list.forEach(function (o) {
@@ -1084,7 +1153,7 @@ function aOrders() {
         (o.sender ? '<br><small class="sndr">配信：' + esc(senderName(A.data.config, o.sender)) + '</small>' : '') + '</td>' +
       '<td data-l="ご注文">' + esc(summarize(o.items)) + (o.note ? '<br><small>備考：' + esc(o.note) + '</small>' : '') + '</td>' +
       '<td class="n" data-l="金額">' + yen(o.total) + '</td><td class="c-act"><div class="rowbtns">' +
-      (o.status === '予約' ? '<button class="btn sm" data-act="status" data-id="' + esc(o.no) + '" data-v="受渡済">受渡済にする</button><button class="btn sm danger" data-act="status" data-id="' + esc(o.no) + '" data-v="キャンセル">キャンセル</button>'
+      '<button class="btn sm ghost" data-act="slip" data-id="' + esc(o.no) + '">控えを作成</button>' + (o.status === '予約' ? '<button class="btn sm" data-act="status" data-id="' + esc(o.no) + '" data-v="受渡済">受渡済にする</button><button class="btn sm danger" data-act="status" data-id="' + esc(o.no) + '" data-v="キャンセル">キャンセル</button>'
         : '<button class="btn sm ghost" data-act="status" data-id="' + esc(o.no) + '" data-v="予約">予約中に戻す</button>') +
       '</div></td></tr>';
   });
@@ -1121,6 +1190,64 @@ function downloadCsv() {
   a.download = '年越しそば予約_' + A.data.now.slice(0, 10) + '.csv';
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+}
+// ===== ご予約承り票（お客様控え）=====
+// 紙の「年越しそば ご予約承り票」と同じ並びで作り、印刷（またはPDF保存）できるようにする
+var SLIP_NUMS = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
+function slipHtml(o) {
+  var cfg = A.data.config, items = o.items || [];
+  var early = !!normStamp(cfg.settings.earlyUntil) && (o.createdAt || '') <= normStamp(cfg.settings.earlyUntil);
+  var prods = cfg.products.filter(function (p) { return p.name && (p.active || items.some(function (i) { return i.id === p.id; })); })
+    .slice().sort(function (a, b) { return (Number(a.sort) || 0) - (Number(b.sort) || 0); });
+  var rows = '';
+  prods.forEach(function (p, k) {
+    var it = items.filter(function (i) { return i.id === p.id; })[0];
+    var unit = it ? it.price : (early && Number(p.priceEarly) > 0 ? Number(p.priceEarly) : Number(p.price) || 0);
+    var isEp = Number(p.priceEarly) > 0 && unit === Number(p.priceEarly);
+    rows += '<tr><td class="pn"><span class="n">' + (SLIP_NUMS[k] || k + 1) + '</span>' + esc(p.name) + '</td>' +
+      '<td class="snum">' + (isEp ? '<span class="ep">早期ご予約価格</span>' : '') + unit.toLocaleString('ja-JP') + '<small>円</small></td>' +
+      '<td class="snum">' + (it ? '<span class="fill">' + it.qty + '</span>' : '') + '<small>箱</small></td>' +
+      '<td class="snum">' + (it ? '<span class="fill">' + (it.price * it.qty).toLocaleString('ja-JP') + '</span>' : '') + '<small>円</small></td></tr>';
+  });
+  for (var e = prods.length; e < 7; e++) rows += '<tr><td class="pn"><span class="n">' + (SLIP_NUMS[e] || e + 1) + '</span></td><td class="snum"><small>円</small></td><td class="snum"><small>箱</small></td><td class="snum"><small>円</small></td></tr>';
+  var shops = cfg.stores.map(function (st) {
+    return '<span class="o' + (st.id === o.storeId ? ' on' : '') + '">' + esc(st.name) + '</span>';
+  }).join('');
+  var d = (o.date || '').split('-'), wd = o.date ? WD[new Date(+d[0], +d[1] - 1, +d[2]).getDay()] : '';
+  var rcv = o.createdAt ? (+o.createdAt.slice(5, 7)) + '/' + (+o.createdAt.slice(8, 10)) : '';
+  var who = senderName(cfg, o.sender) || 'WEB';
+  var paid = o.status === '受渡済';
+  return '<section class="slip">' +
+    '<div class="top"><div><div class="no">No<span class="fill">' + esc(o.no) + '</span></div><div class="copy">お客様控え</div></div>' +
+    '<div class="ttl"><h1>年越しそば ご予約承り票</h1><div class="pick">店舗お引取り日<span class="fill">' + (+d[1] || '') + '</span>月<span class="fill">' + (+d[2] || '') + '</span>日（<span class="fill" style="font-size:13pt;margin:0">' + wd + '</span>）' +
+      (o.time ? '<span style="font-size:10pt;margin-left:3mm">' + esc(o.time + '〜' + (o.end || '')) + '</span>' : '') + '</div></div>' +
+    '<div class="meta"><div><div class="h">受注日</div><div class="v fill">' + rcv + '</div></div><div><div class="h">担当者</div><div class="v fill">' + esc(who) + '</div></div>' +
+      '<div class="shops"><div class="h" style="text-align:right">担当店舗</div>' + cfg.stores.map(function (st) { return esc(st.name); }).join('・') + '</div></div></div>' +
+    '<div class="cust"><div><div class="kana">（フリガナ：<span class="fill">' + esc(o.kana) + '</span>）</div>' +
+      '<div class="name"><span style="font-size:10pt">お客様氏名</span><span class="fill">' + esc(o.name) + '</span><span class="sama">様</span></div></div>' +
+      '<div><div class="telh">お客様ご本人電話番号</div><div class="tel">TEL<span class="fill">' + esc(fmtTel(o.tel)) + '</span></div></div></div>' +
+    '<div class="mid"><div><table><thead><tr><th>商品名</th><th>単価(税込)</th><th>数量</th><th>金額(税込)</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+      '<div class="note">(備考欄)<span class="fill">' + esc(o.note || '') + '</span></div></div>' +
+      '<div><div class="shop"><div class="lbl">受取<br>店舗</div><div class="sopts">' + shops + '</div></div>' +
+      '<div class="sum"><div>合計</div><div class="tot"><span class="fill">' + Number(o.total || 0).toLocaleString('ja-JP') + '</span>円</div>' +
+      '<div>代金</div><div class="spay"><span class="c' + (paid ? ' on' : '') + '">済</span>・<span class="c' + (paid ? '' : ' on') + '">未</span></div></div>' +
+      '<div class="sfoot">WEB予約' + (o.createdAt ? '　受付 ' + esc(o.createdAt) : '') + (o.status === 'キャンセル' ? '　※キャンセル済み' : '') + '</div></div></div>' +
+    '</section>';
+}
+function openSlips(list) {
+  if (!list.length) { A.msg = '印刷する予約がありません。'; renderA(); return; }
+  var back = document.activeElement, box = document.createElement('div');
+  box.className = 'slipview'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'ご予約承り票');
+  box.innerHTML = '<div class="sv-bar"><span class="sv-t">ご予約承り票（お客様控え）' + list.length + '枚</span>' +
+    '<button class="sv-p">印刷する</button><button class="sv-x">閉じる</button></div><div class="sv-pages">' + list.map(slipHtml).join('') + '</div>';
+  function close() { document.body.classList.remove('printing-slips'); box.remove(); document.removeEventListener('keydown', onKey); if (back && back.focus) back.focus(); }
+  function onKey(e) { if (e.key === 'Escape') close(); }
+  box.querySelector('.sv-x').addEventListener('click', close);
+  box.querySelector('.sv-p').addEventListener('click', function () { try { window.print(); } catch (e) {} });
+  document.addEventListener('keydown', onKey);
+  document.body.classList.add('printing-slips');
+  document.body.appendChild(box);
+  box.querySelector('.sv-p').focus();
 }
 // 配信者タブ：スタッフごとの予約用URLと、そのURLから入った予約の件数
 var SITE_URL = 'https://ikkyu-toshikoshi.onrender.com/';
@@ -1338,6 +1465,8 @@ function adminClick(b) {
   }
   else if (act === 'addStore') { d.stores.push({ id: uid('S'), name: '', address: '', tel: '', active: true }); A.dirty = true; renderA(); }
   else if (act === 'csv') { downloadCsv(); }
+  else if (act === 'slip') { openSlips(A.data.orders.filter(function (o) { return String(o.no) === b.getAttribute('data-id'); })); }
+  else if (act === 'slips') { openSlips(filteredOrders()); }
   else if (act === 'addSender') {
     var ls = senderList(A.draft), code;
     do { code = Math.random().toString(36).slice(2, 6); } while (ls.some(function (x) { return x.code === code; }));
