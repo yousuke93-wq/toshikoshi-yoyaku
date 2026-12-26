@@ -152,6 +152,7 @@ input[type=text], input[type=tel], input[type=password], input[type=number], inp
 textarea { min-height: 84px; resize: vertical; }
 /* iPhoneは16px未満の入力欄を触ると画面が勝手に拡大されるため、入力欄の文字は16pxにそろえる */
 input, select, textarea { font-size: 16px !important; }
+.rcv { color: var(--muted); font-size: 11px; line-height: 1.4; font-weight: 400; }
 .remember { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); }
 .remember input { width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
 [aria-invalid="true"] { border-color: var(--shu); box-shadow: 0 0 0 1px var(--shu); }
@@ -990,7 +991,7 @@ function customerClick(b) {
 }
 
 // ================= 管理画面 =================
-var A = { pw: '', data: null, draft: null, tab: 'orders', f: { store: '', date: '', status: 'active', q: '', sender: '' }, dirty: false, msg: '', err: '', busy: false };
+var A = { pw: '', data: null, draft: null, tab: 'orders', f: { store: '', date: '', status: 'active', q: '', sender: '', sort: 'new' }, dirty: false, msg: '', err: '', busy: false };
 var TABS = [['orders', '予約一覧'], ['tally', '製造数の集計'], ['senders', '配信者'], ['slots', '受取日時'], ['products', '商品'], ['stores', '店舗'], ['settings', '基本設定']];
 
 // 「このスマホでログインしたままにする」：パスワードをこの端末だけに保存し、次回から自動でログインする
@@ -1067,6 +1068,7 @@ function aOrders() {
     '<label>受取店舗<select id="fl-store" data-ff="store">' + opt('', 'すべて', f.store) + A.data.config.stores.map(function (s) { return opt(s.id, s.name, f.store); }).join('') + '</select></label>' +
     '<label>受取日<select id="fl-date" data-ff="date">' + opt('', 'すべて', f.date) + Object.keys(dates).sort().map(function (d) { return opt(d, fmtDate(d), f.date); }).join('') + '</select></label>' +
     '<label>状態<select id="fl-status" data-ff="status">' + opt('active', '予約中のみ', f.status) + opt('受渡済', '受渡済', f.status) + opt('キャンセル', 'キャンセル', f.status) + opt('all', 'すべて', f.status) + '</select></label>' +
+    '<label>並び順<select id="fl-sort" data-ff="sort">' + opt('new', '新着順', f.sort) + opt('pickup', '受取日時順', f.sort) + '</select></label>' +
     '<label>配信者<select id="fl-sender" data-ff="sender">' + opt('', 'すべて', f.sender) + senderList(A.data.config).map(function (s) { return opt(s.code, s.name, f.sender); }).join('') + opt('-', '配信者なし', f.sender) + '</select></label>' +
     '<label>番号・名前・電話・紹介者で検索<input type="text" id="fl-q" data-ff="q" value="' + esc(f.q) + '"></label>' +
     '<button class="btn sm ghost" data-act="search">絞り込む</button></div>';
@@ -1076,7 +1078,7 @@ function aOrders() {
   h += '<div class="tbl-wrap cards"><table><thead><tr><th>番号</th><th>状態</th><th>受取</th><th>お客様・連絡先</th><th>ご注文</th><th class="n">金額</th><th>操作</th></tr></thead><tbody>';
   if (!list.length) h += '<tr><td colspan="7" class="c-empty" style="color:var(--muted)">該当する予約はありません。</td></tr>';
   list.forEach(function (o) {
-    h += '<tr' + (o.status === 'キャンセル' ? ' class="muted"' : '') + '><td class="nowrap c-no"><b>' + esc(o.no) + '</b></td><td class="c-st">' + statusPill(o.status) + '</td>' +
+    h += '<tr' + (o.status === 'キャンセル' ? ' class="muted"' : '') + '><td class="nowrap c-no"><b>' + esc(o.no) + '</b>' + (o.createdAt ? '<br><small class="rcv">受付 ' + esc(o.createdAt.slice(5, 10).replace('-', '/') + ' ' + o.createdAt.slice(11, 16)) + '</small>' : '') + '</td><td class="c-st">' + statusPill(o.status) + '</td>' +
       '<td class="nowrap" data-l="受取">' + esc(o.storeName) + '<br>' + fmtDate(o.date) + ' ' + esc(o.time) + '〜' + esc(o.end) + '</td>' +
       '<td data-l="お客様">' + esc(o.name) + (o.kana ? '<br><small>' + esc(o.kana) + '</small>' : '') + '<br><small>' + esc(fmtTel(o.tel)) + '</small>' + (o.zip ? '<br><small>〒' + esc(o.zip) + (o.address ? ' ' + esc(o.address) : '') + '</small>' : '') + (o.source === 'ご紹介' ? '<br><small>ご紹介' + (o.referrer ? '：' + esc(o.referrer) : '') + '</small>' : o.source ? '<br><small>' + esc(o.source) + '</small>' : (o.referrer ? '<br><small>紹介：' + esc(o.referrer) + '</small>' : '')) +
         (o.sender ? '<br><small class="sndr">配信：' + esc(senderName(A.data.config, o.sender)) + '</small>' : '') + '</td>' +
@@ -1099,8 +1101,13 @@ function filteredOrders() {
     if (f.sender && f.sender !== '-' && o.sender !== f.sender) return false;
     if (f.q) { var q = toHalf(f.q).trim(); if ((o.no + o.name + o.kana + o.tel + fmtTel(o.tel) + (o.address || '') + (o.referrer || '')).indexOf(q) < 0) return false; }
     return true;
-  }).sort(function (a, b) { return (a.date + a.time + a.no) < (b.date + b.time + b.no) ? -1 : 1; });
+  }).sort(function (a, b) {
+    // 並び順：新着順（受付が新しい順、既定）／受取日時順
+    if (f.sort === 'pickup') return (a.date + a.time + a.no) < (b.date + b.time + b.no) ? -1 : 1;
+    return (b.createdAt || '') + pad6(b.no) > (a.createdAt || '') + pad6(a.no) ? 1 : -1;
+  });
 }
+function pad6(n) { return ('000000' + n).slice(-6); }
 function downloadCsv() {
   var head = ['受付番号', '状態', '受取店舗', '受取日', '受取時間', 'お名前', 'フリガナ', '電話番号', '郵便番号', 'ご注文内容', '点数', '合計金額', 'きっかけ', 'ご紹介者', '配信者', '備考', '受付日時'];
   var cell = function (v) { v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
